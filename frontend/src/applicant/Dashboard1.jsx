@@ -149,7 +149,7 @@ const Dashboard1 = (props) => {
         setActiveSemesterId(activeYear.semester_id);
 
         const availRes = await axios.get(
-          `${API_BASE_URL}/api/programs/availability/${activeYear.year_id}/${activeYear.semester_id}`
+          `${API_BASE_URL}/api/programs/availability`
         );
 
         setProgramAvailability(availRes.data);
@@ -162,7 +162,7 @@ const Dashboard1 = (props) => {
   const availabilityMap = React.useMemo(() => {
     const map = {};
     programAvailability.forEach(p => {
-      map[p.program_id] = {
+      map[p.curriculum_id] = {
         remaining: p.remaining,
         isFull: p.remaining <= 0
       };
@@ -196,7 +196,6 @@ const Dashboard1 = (props) => {
       }));
     }
   }, []);
-
 
   // do not alter
   useEffect(() => {
@@ -291,9 +290,7 @@ const Dashboard1 = (props) => {
       console.error("Auto-save failed:", error.response?.data || error.message);
     }
   };
-
-  // Real-time save on every character typed
-  // Real-time save on every character typed
+  
   // Helper: parse "YYYY-MM-DD" safely (local date in Asia/Manila)
   const parseISODate = (dateString) => {
     if (!dateString) return null;
@@ -363,8 +360,6 @@ const Dashboard1 = (props) => {
     handleUpdate(updatedPerson); // real-time save
   };
 
-
-
   const handleBlur = async () => {
     try {
       await axios.put(`${API_BASE_URL}/form/person/${userID}`, person);
@@ -382,7 +377,6 @@ const Dashboard1 = (props) => {
       console.error("Auto-save failed.");
     }
   };
-
 
   const [uploadedImage, setUploadedImage] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -1244,7 +1238,7 @@ const Dashboard1 = (props) => {
                         </MenuItem>
 
                         {curriculumOptions.map((item, index) => {
-                          const availability = availabilityMap[item.program_id];
+                          const availability = availabilityMap[item.curriculum_id];
                           const remaining = availability?.remaining ?? 0;
                           const isFull = availability?.isFull;
 

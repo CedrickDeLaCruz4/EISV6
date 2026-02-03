@@ -38,6 +38,11 @@ const ProgramSlotLimit = () => {
     const [programs, setPrograms] = useState([]);
     const [slots, setSlots] = useState([]);
     const [selectedProgram, setSelectedProgram] = useState("");
+    const [department, setDepartment] = useState([]);
+    const [selectedDepartmentFilter, setSelectedDepartmentFilter] = useState("");
+    const [schoolYears, setSchoolYears] = useState([]);
+    const [semesters, setSchoolSemester] = useState([]);
+    const [campusFilter, setCampusFilter] = useState("1");
     const [maxSlots, setMaxSlots] = useState("");
 
     const settings = useContext(SettingsContext);
@@ -53,6 +58,19 @@ const ProgramSlotLimit = () => {
     const [companyName, setCompanyName] = useState("");
     const [shortTerm, setShortTerm] = useState("");
     const [campusAddress, setCampusAddress] = useState("");
+
+    // 🔹 Authentication and access states
+    const [userID, setUserID] = useState("");
+    const [user, setUser] = useState("");
+    const [userRole, setUserRole] = useState("");
+    const [employeeID, setEmployeeID] = useState("");
+    const [hasAccess, setHasAccess] = useState(null);
+
+    const [searchTerm, setSearchTerm] = useState("");
+    const [isEditing, setIsEditing] = useState(false);
+    const [loading, setLoading] = useState(false);
+
+    const pageId = 110;
 
     useEffect(() => {
         if (!settings) return;
@@ -79,17 +97,6 @@ const ProgramSlotLimit = () => {
 
     }, [settings]);
 
-    // 🔹 Authentication and access states
-    const [userID, setUserID] = useState("");
-    const [user, setUser] = useState("");
-    const [userRole, setUserRole] = useState("");
-    const [hasAccess, setHasAccess] = useState(null);
-    const [loading, setLoading] = useState(false);
-
-    const pageId = 110;
-
-    const [employeeID, setEmployeeID] = useState("");
-
     useEffect(() => {
 
         const storedUser = localStorage.getItem("email");
@@ -113,20 +120,6 @@ const ProgramSlotLimit = () => {
         }
     }, []);
 
-    const groupedByDepartment = slots.reduce((acc, row) => {
-        if (!acc[row.dprtmnt_id]) {
-            acc[row.dprtmnt_id] = {
-                dprtmnt_name: row.dprtmnt_name,
-                dprtmnt_code: row.dprtmnt_code,
-                programs: []
-            };
-        }
-        acc[row.dprtmnt_id].programs.push(row);
-        return acc;
-    }, {});
-
-
-
     const checkAccess = async (employeeID) => {
         try {
             const response = await axios.get(`${API_BASE_URL}/api/page_access/${employeeID}/${pageId}`);
@@ -147,34 +140,28 @@ const ProgramSlotLimit = () => {
         }
     };
 
-    const [searchTerm, setSearchTerm] = useState("");
-    const [isEditing, setIsEditing] = useState(false);
-
-    useEffect(() => {
-        fetchPrograms();
-    }, []);
-
     useEffect(() => {
         fetchSlotSummary();
     }, [yearId, semesterId]);
 
-    const fetchPrograms = async () => {
-        const res = await axios.get(`${API_BASE_URL}/api/programs`);
-        setPrograms(res.data);
-    };
+    useEffect(() => {
+      fetchDepartments();
+    }, [])
 
-    const fetchSlotSummary = async () => {
-        if (!yearId || !semesterId) return;
+    useEffect(() => {
+        if (department.length > 0 && !selectedDepartmentFilter) {
+            const firstDeptId = department[0].dprtmnt_id;
+            setSelectedDepartmentFilter(firstDeptId);
+            fetchPrograms(firstDeptId);
+        }
+    }, [department, selectedDepartmentFilter]);
 
-        const res = await axios.get(
-            `${API_BASE_URL}/api/programs/availability/${yearId}/${semesterId}`
-        );
-        setSlots(res.data);
-    };
-
-    const [schoolYears, setSchoolYears] = useState([]);
-    const [semesters, setSchoolSemester] = useState([]);
-
+    useEffect(() => {
+        if (programs.length > 0 && !selectedProgram) {
+            setSelectedProgram(programs[0].program_id);
+        }
+    }, [programs, selectedProgram]);
+    
     useEffect(() => {
         axios
             .get(`${API_BASE_URL}/get_school_year/`)
@@ -193,6 +180,35 @@ const ProgramSlotLimit = () => {
         fetchActiveSchoolYear();
     }, []);
 
+    const fetchDepartments = async () => {
+        try {
+            const res = await axios.get(`${API_BASE_URL}/get_department`);
+            setDepartment(res.data);
+            console.log(res.data);
+        } catch (err) {
+            console.error("Fetch error:", err);
+        }
+    };
+
+    const fetchPrograms = async (dprtmnt_id) => {
+        if (!dprtmnt_id) return;
+        try {
+            const res = await axios.get(`${API_BASE_URL}/api/applied_program/${dprtmnt_id}`);
+            setPrograms(res.data);
+        } catch (err) {
+            console.error("❌ Department fetch error:", err);
+            setErrorMessage("Failed to load department list");
+        }
+    }
+
+    const fetchSlotSummary = async () => {
+        if (!yearId || !semesterId) return;
+
+        const res = await axios.get(
+            `${API_BASE_URL}/api/programs/availability`
+        );
+        setSlots(res.data);
+    };
 
     const fetchActiveSchoolYear = async () => {
         try {
@@ -208,19 +224,9 @@ const ProgramSlotLimit = () => {
         }
     };
 
-
-    const handleSchoolYearChange = (event) => {
-        setSelectedSchoolYear(event.target.value);
-    };
-
-    const handleSchoolSemesterChange = (event) => {
-        setSelectedSchoolSemester(event.target.value);
-    };
-
     const saveSlotLimit = async () => {
         await axios.post(`${API_BASE_URL}/api/program-slots`, {
-            year_id: yearId,
-            program_id: selectedProgram,
+            curriculum_id: selectedProgram,
             max_slots: maxSlots,
         });
 
@@ -230,6 +236,20 @@ const ProgramSlotLimit = () => {
         setIsEditing(false);
     };
 
+    const handleCollegeChange = (e) => {
+        const selectedId = e.target.value;
+
+        setSelectedDepartmentFilter(selectedId);
+        setSelectedProgram("");
+        setPrograms([]);
+        fetchPrograms(selectedId); 
+    };
+
+    const filteredSlots = slots.filter(row =>
+        !selectedDepartmentFilter ||
+        row.dprtmnt_id === Number(selectedDepartmentFilter)
+    );
+
     if (loading || hasAccess === null) {
         return <LoadingOverlay open={loading} message="Loading..." />;
     }
@@ -237,7 +257,6 @@ const ProgramSlotLimit = () => {
     if (!hasAccess) {
         return <Unauthorized />;
     }
-
 
     return (
         <Box sx={{ height: "calc(100vh - 150px)", overflowY: "auto", paddingRight: 1, backgroundColor: "transparent", mt: 1, padding: 2 }}>
@@ -292,8 +311,34 @@ const ProgramSlotLimit = () => {
                 <Box display="flex" gap={2}>
                     <FormControl fullWidth>
                         <Select
+                            value={campusFilter}
+                            onChange={(e) => setCampusFilter(e.target.value)}
+                            MenuProps={{
+                                PaperProps: {
+                                    sx: {
+                                        marginTop: "8px"
+                                    },
+                                },
+                            }}
+                        >
+                            <MenuItem value={1}>Manila</MenuItem>
+                            <MenuItem value={2}>Cavite</MenuItem>
+                        </Select>
+                    </FormControl>
+                    
+                    <FormControl fullWidth>
+                        <Select
+                            name="campus"
                             value={yearId}
                             onChange={(e) => setYearId(e.target.value)}
+                            MenuProps={{
+                                PaperProps: {
+                                    sx: {
+                                        maxHeight: 410,
+                                        marginTop: "8px"
+                                    },
+                                },
+                            }}
                         >
                             {schoolYears.map((sy) => (
                                 <MenuItem key={sy.year_id} value={sy.year_id}>
@@ -307,10 +352,38 @@ const ProgramSlotLimit = () => {
                         <Select
                             value={semesterId}
                             onChange={(e) => setSemesterId(e.target.value)}
+                            MenuProps={{
+                                PaperProps: {
+                                    sx: {
+                                        maxHeight: 410,
+                                        marginTop: "8px"
+                                    },
+                                },
+                            }}
                         >
                             {semesters.map((sem) => (
                                 <MenuItem key={sem.semester_id} value={sem.semester_id}>
                                     {sem.semester_description}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+
+                    <FormControl fullWidth>
+                        <Select
+                            value={selectedDepartmentFilter}
+                            onChange={handleCollegeChange}
+                            MenuProps={{
+                                PaperProps: {
+                                    sx: {
+                                        marginTop: "8px"
+                                    },
+                                },
+                            }}
+                        >
+                            {department.map((dep) => (
+                                <MenuItem key={dep.dprtmnt_id} value={dep.dprtmnt_id}>
+                                    {dep.dprtmnt_name}
                                 </MenuItem>
                             ))}
                         </Select>
@@ -324,8 +397,8 @@ const ProgramSlotLimit = () => {
                         >
                             <MenuItem value="">Select Program</MenuItem>
                             {programs.map((p) => (
-                                <MenuItem key={p.program_id} value={p.program_id}>
-                                    ({p.program_code}) {p.program_description} {p.program_major}
+                                <MenuItem key={p.curriculum_id} value={p.curriculum_id}>
+                                    ({p.program_code}-{p.year_description}) {p.program_description} {p.program_major}
                                 </MenuItem>
                             ))}
                         </Select>
@@ -360,161 +433,129 @@ const ProgramSlotLimit = () => {
                     <Button
                         variant="contained"
                         onClick={saveSlotLimit}
-                        disabled={!yearId || !selectedProgram || !maxSlots}
+                        disabled={!selectedProgram}
                     >
                         {isEditing ? "Update" : "Save"}
                     </Button>
                 </Box>
             </Paper>
+            <Grid container spacing={3} columns={4}>                
+                {filteredSlots.map((row) => {
+                    const remaining = row.remaining;
+                    const percentage =
+                        row.max_slots > 0
+                        ? Math.min((row.total_enrolled / row.max_slots) * 100, 100)
+                        : 0;
+                    
+                    return (
+                        <Grid item xs={1} key={row.program_id}>
+                            <Card
+                                sx={{
+                                    height: 340,
+                                    display: "flex",
+                                    flexDirection: "column",
+                                    borderRadius: 3,
+                                    border: `1px solid ${borderColor}`,
+                                    boxShadow: 3,
+                                    transition: "0.25s ease",
+                                    "&:hover": {
+                                        transform: "translateY(-3px)",
+                                        boxShadow: 6,
+                                    },
+                                }}
+                            >
+                                {/* HEADER */}
+                                <Box
+                                    sx={{
+                                        backgroundColor:
+                                            remaining <= 0
+                                                ? "#d32f2f"       // red when full
+                                                : "#388e3c",      // green when slots are available
+                                        color: "white",
+                                        px: 2,
+                                        py: 1.5,
+                                        minHeight: 76,
+                                    }}
+                                >
+                                    <Typography fontWeight={600} fontSize={14} lineHeight={1.3}>
+                                        ({row.program_code}) {row.program_description}
+                                    </Typography>
+                                    <Typography fontSize={12} opacity={0.9} noWrap>
+                                        {row.major}
+                                    </Typography>
+                                </Box>
 
-            {/* Slot Summary */}
-            {/* Slot Summary */}
-            {Object.values(groupedByDepartment).map((dept) => (
-                <Box key={dept.dprtmnt_code} mb={5}>
+                                {/* BODY */}
+                                <CardContent sx={{ flex: 1 }}>
+                                    <Typography fontSize={28} fontWeight={700}>
+                                        {remaining}
+                                    </Typography>
+                                    <Typography fontSize={20}>
+                                        <strong>Max Slots:</strong> {row.max_slots}
+                                    </Typography>
+                                    <Typography fontSize={13}>
+                                        <strong>Enrolled:</strong> {row.total_enrolled}
+                                    </Typography>
+                                    <Typography fontSize={13} mb={1}>
+                                        <strong>Remaining:</strong> {remaining}
+                                    </Typography>
 
-                    {/* 🔹 DEPARTMENT DIVIDER */}
-                    <Typography
-                        variant="h6"
-                        sx={{
-                            fontWeight: "bold",
-                            mb: 2,
-                            mt: 3,
-                            color: titleColor,
-                            borderBottom: `3px solid ${borderColor}`,
-                            pb: 1,
-                        }}
-                    >
-                        {dept.dprtmnt_name} ({dept.dprtmnt_code})
-                    </Typography>
+                                    <br />
 
-                    {/* 🔹 PROGRAM CARDS */}
-                    <Grid container spacing={3} columns={5}>
-                        {dept.programs
-                            .filter((row) =>
-                                `${row.program_code} ${row.program_description} ${row.major}`
-                                    .toLowerCase()
-                                    .includes(searchTerm.toLowerCase())
-                            )
-                            .map((row) => {
-                                const remaining = row.max_slots - row.total_applicants;
-                                const percentage = (row.total_applicants / row.max_slots) * 100;
+                                    <LinearProgress
+                                        variant="determinate"
+                                        value={percentage}
+                                        sx={{
+                                            height: 8,
+                                            borderRadius: 4,
+                                            backgroundColor: "#eee",
+                                            "& .MuiLinearProgress-bar": {
+                                                backgroundColor:
+                                                    remaining <= 0
+                                                        ? "#d32f2f"
+                                                        : percentage >= 70
+                                                            ? "#f57c00"
+                                                            : "#388e3c",
+                                            },
+                                        }}
+                                    />
 
-                                return (
-                                    <Grid item xs={1} key={row.program_id}>
+                                    {/* FOOTER */}
+                                    <Box
+                                        sx={{
+                                            mt: "auto",
+                                            display: "flex",
+                                            justifyContent: "space-between",
+                                            alignItems: "center",
+                                            mt: 4
+                                        }}
+                                    >
+                                        <Chip
+                                            size="medium"
+                                            sx={{ width: "100px", height: "40px" }}
+                                            label={remaining <= 0 ? "FULL" : "OPEN"}
+                                            color={remaining <= 0 ? "error" : "success"}
+                                        />
 
-                                        {/* 🔸 YOUR EXISTING CARD — UNCHANGED */}
-                                        <Card
-                                            sx={{
-                                                height: 340,
-                                                display: "flex",
-                                                flexDirection: "column",
-                                                borderRadius: 3,
-                                                border: `1px solid ${borderColor}`,
-                                                boxShadow: 3,
-                                                transition: "0.25s ease",
-                                                "&:hover": {
-                                                    transform: "translateY(-3px)",
-                                                    boxShadow: 6,
-                                                },
+                                        <Button
+                                            size="small"
+                                            variant="contained"
+                                            sx={{ backgroundColor: "green", color: "white", width: "100px", height: "35px" }}
+                                            onClick={() => {
+                                                setSelectedProgram(row.program_id);
+                                                setMaxSlots(row.max_slots);
+                                                setIsEditing(true);
                                             }}
                                         >
-                                            {/* HEADER */}
-                                            <Box
-                                                sx={{
-                                                    backgroundColor:
-                                                        remaining <= 0
-                                                            ? "#d32f2f"       // red when full
-                                                            : "#388e3c",      // green when slots are available
-                                                    color: "white",
-                                                    px: 2,
-                                                    py: 1.5,
-                                                    minHeight: 76,
-                                                }}
-                                            >
-
-                                                <Typography fontWeight={600} fontSize={14} lineHeight={1.3}>
-                                                    ({row.program_code}) {row.program_description}
-                                                </Typography>
-                                                <Typography fontSize={12} opacity={0.9} noWrap>
-                                                    {row.major}
-                                                </Typography>
-                                            </Box>
-
-                                            {/* BODY */}
-                                            <CardContent sx={{ flex: 1 }}>
-                                                <Typography fontSize={28} fontWeight={700}>
-                                                    {remaining}
-                                                </Typography>
-                                                <Typography fontSize={20}>
-                                                    <strong>Max Slots:</strong> {row.max_slots}
-                                                </Typography>
-                                                <Typography fontSize={13}>
-                                                    <strong>Applicants:</strong> {row.total_applicants}
-                                                </Typography>
-                                                <Typography fontSize={13} mb={1}>
-                                                    <strong>Remaining:</strong> {remaining}
-                                                </Typography>
-
-                                                <br />
-
-                                                <LinearProgress
-                                                    variant="determinate"
-                                                    value={percentage}
-                                                    sx={{
-                                                        height: 8,
-                                                        borderRadius: 4,
-                                                        backgroundColor: "#eee",
-                                                        "& .MuiLinearProgress-bar": {
-                                                            backgroundColor:
-                                                                remaining <= 0
-                                                                    ? "#d32f2f"
-                                                                    : percentage >= 70
-                                                                        ? "#f57c00"
-                                                                        : "#388e3c",
-                                                        },
-                                                    }}
-                                                />
-
-                                                {/* FOOTER */}
-                                                <Box
-                                                    sx={{
-                                                        mt: "auto",
-                                                        display: "flex",
-                                                        justifyContent: "space-between",
-                                                        alignItems: "center",
-                                                        mt: 4
-                                                    }}
-                                                >
-                                                    <Chip
-                                                        size="medium"
-                                                        sx={{ width: "100px", height: "40px" }}
-                                                        label={remaining <= 0 ? "FULL" : "OPEN"}
-                                                        color={remaining <= 0 ? "error" : "success"}
-                                                    />
-
-                                                    <Button
-                                                        size="small"
-                                                        variant="contained"
-                                                        sx={{ backgroundColor: "green", color: "white", width: "100px", height: "35px" }}
-                                                        onClick={() => {
-                                                            setSelectedProgram(row.program_id);
-                                                            setMaxSlots(row.max_slots);
-                                                            setIsEditing(true);
-                                                        }}
-                                                    >
-                                                        Edit
-                                                    </Button>
-                                                </Box>
-                                            </CardContent>
-                                        </Card>
-
-                                    </Grid>
-                                );
-                            })}
-                    </Grid>
-                </Box>
-            ))}
-
+                                            Edit
+                                        </Button>
+                                    </Box>
+                                </CardContent>
+                            </Card> 
+                        </Grid>
+                    )
+                })}
+            </Grid>
         </Box>
     );
 };

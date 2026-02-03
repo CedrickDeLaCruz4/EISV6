@@ -17,14 +17,14 @@ const http = require("http").createServer(app);
 const { Server } = require("socket.io");
 const io = new Server(http, {
   cors: {
-    origin: ["http://localhost:5173", "http://192.168.50.63:5173"],
+    origin: ["http://localhost:5173", "http://192.168.50.31:5173"],
     methods: ["GET", "POST"]
   }
 });
 
 app.use(express.json());
 app.use(cors({
-  origin: ["http://localhost:5173", "http://192.168.50.63:5173"],  // ✅ Explicitly allow Vite dev server
+  origin: ["http://localhost:5173", "http://192.168.50.31:5173"],  // ✅ Explicitly allow Vite dev server
   credentials: true                  // ✅ Allow credentials (cookies, auth)
 }));
 
@@ -629,8 +629,8 @@ app.post("/register", async (req, res) => {
     }
 
     // QR Codes
-    const qrData = `192.168.50.63:5173/examination_profile/${applicant_number}`;
-    const qrData2 = `192.168.50.63:5173/applicant_profile/${applicant_number}`;
+    const qrData = `192.168.50.31:5173/examination_profile/${applicant_number}`;
+    const qrData2 = `192.168.50.31:5173/applicant_profile/${applicant_number}`;
     const qrFilename = `${applicant_number}_qrcode.png`;
     const qrFilename2 = `${applicant_number}_qrcode2.png`;
 
@@ -4273,6 +4273,8 @@ app.get("/api/applied_program", async (req, res) => {
     const [rows] = await db3.execute(`
       SELECT 
         ct.curriculum_id,
+        ct.year_id,
+        yt.year_description,
         pt.program_id,
         pt.program_code,
         pt.program_description,
@@ -4282,6 +4284,7 @@ app.get("/api/applied_program", async (req, res) => {
       FROM curriculum_table AS ct
       INNER JOIN program_table AS pt ON pt.program_id = ct.program_id
       INNER JOIN dprtmnt_curriculum_table AS dc ON ct.curriculum_id = dc.curriculum_id
+      INNER JOIN year_table AS yt ON ct.year_id = yt.year_id
       INNER JOIN dprtmnt_table AS d ON dc.dprtmnt_id = d.dprtmnt_id
     `);
 
@@ -4992,7 +4995,7 @@ app.post("/login_applicant", async (req, res) => {
       );
 
       // Generate QR code
-      const qrData = `192.168.50.63:5173/examination_profile/${applicantNumber}`;
+      const qrData = `192.168.50.31:5173/examination_profile/${applicantNumber}`;
       qrFilename = `${applicantNumber}_qrcode.png`;
       const qrPath = path.join(__dirname, "uploads", qrFilename);
 
@@ -6392,7 +6395,7 @@ Your temporary password is: ${tempPassword}
 You may change your password and keep it secure.
 
 👉 Click the link below to log in:
-192.168.50.63:5173/login
+192.168.50.31:5173/login
 `.trim(),
       };
 
@@ -13129,6 +13132,8 @@ app.get("/api/applied_program/:dprtmnt_id", async (req, res) => {
     const [rows] = await db3.execute(`
       SELECT 
         ct.curriculum_id,
+        ct.year_id,
+        yt.year_description,
         pt.program_id,
         pt.program_code,
         pt.program_description,
@@ -13138,6 +13143,7 @@ app.get("/api/applied_program/:dprtmnt_id", async (req, res) => {
       FROM curriculum_table AS ct
       INNER JOIN program_table AS pt ON pt.program_id = ct.program_id
       INNER JOIN dprtmnt_curriculum_table AS dc ON ct.curriculum_id = dc.curriculum_id
+      INNER JOIN year_table AS yt ON ct.year_id = yt.year_id
       INNER JOIN dprtmnt_table AS d ON dc.dprtmnt_id = d.dprtmnt_id
       WHERE d.dprtmnt_id = ?
 
@@ -17880,51 +17886,69 @@ app.get("/api/year-levels", async (req, res) => {
   }
 });
 
-app.get("/api/programs/availability/:yearId/:semesterId", async (req, res) => {
-  const { yearId, semesterId } = req.params;
-
+app.get("/api/programs/availability", async (req, res) => {
   try {
     // Step 1: Get all programs from db3
-    const [programs] = await db3.query(`
+    const [curriculum] = await db3.query(`
       SELECT
         d.dprtmnt_id,
         d.dprtmnt_name,
         d.dprtmnt_code,
         p.program_id,
+        c.curriculum_id,
         p.program_code,
         p.program_description,
-        p.major
+        p.major,
+        yt.year_description
       FROM dprtmnt_table d
       JOIN dprtmnt_curriculum_table dc ON dc.dprtmnt_id = d.dprtmnt_id
-      JOIN program_table p ON p.program_id = dc.curriculum_id
-      ORDER BY d.dprtmnt_name, p.program_description
+      JOIN curriculum_table c ON dc.curriculum_id = c.curriculum_id
+      JOIN program_table p ON p.program_id = c.curriculum_id
+      JOIN year_table yt ON yt.year_id = c.year_id
+      ORDER BY d.dprtmnt_name, p.program_description;
     `);
 
-    const programIds = programs.map(p => p.program_id);
+    const curriculumIds = curriculum.map(p => p.curriculum_id);
 
     // Step 2: Get slots and applicants from db
     const [slots] = await db.query(`
       SELECT
-        ps.program_id,
+        ps.curriculum_id,
         ps.max_slots,
         COUNT(ap.applied_id) AS total_applicants
       FROM program_slots ps
-      LEFT JOIN applied_programs ap 
-        ON ap.program_id = ps.program_id AND ap.year_id = ? AND ap.semester_id = ?
-      WHERE ps.program_id IN (?)
-      GROUP BY ps.program_id, ps.max_slots
-    `, [yearId, semesterId, programIds.length ? programIds : [0]]);
+      LEFT JOIN applied_programs ap ON ap.curriculum_id = ps.curriculum_id
+      WHERE ps.curriculum_id IN (?)
+      GROUP BY ps.curriculum_id, ps.max_slots
+    `, [curriculum.length ? curriculumIds : [0]]);
+
+    const [totalEnrolled] = await db3.query(
+      `
+      SELECT DISTINCT COUNT(sts.student_number) AS total_enrolled, es.curriculum_id
+      FROM enrollment.enrolled_subject AS es
+      INNER JOIN enrollment.student_status_table AS sts ON es.student_number = sts.student_number
+      INNER JOIN admission.program_slots AS ps ON es.curriculum_id = ps.curriculum_id
+      INNER JOIN enrollment.active_school_year_table AS sy ON es.active_school_year_id = sy.id
+      WHERE sy.astatus = 1
+      GROUP BY es.curriculum_id, es.active_school_year_id;
+      `
+    )
 
     // Step 3: Merge data
-    const merged = programs.map(p => {
-      const slot = slots.find(s => s.program_id === p.program_id);
+    const merged = curriculum.map(p => {
+      const slot = slots.find(s => s.curriculum_id === p.curriculum_id);
+      const enrolled = totalEnrolled.find(
+        e => e.curriculum_id === p.curriculum_id
+      );
+
       const max_slots = slot?.max_slots || 0;
-      const total_applicants = slot?.total_applicants || 0;
+      const total_enrolled = enrolled?.total_enrolled || 0;
+
       return {
         ...p,
         max_slots,
-        total_applicants,
-        remaining: max_slots - total_applicants
+        total_enrolled,
+        remaining: Math.max(max_slots - total_enrolled, 0)
       };
     });
 
@@ -17967,7 +17991,6 @@ app.post("/api/apply", async (req, res) => {
     await connection.beginTransaction();
 
     // Prevent double application
-    // Prevent double application
     const [[alreadyApplied]] = await connection.query(`
   SELECT program
   FROM admission.person_table
@@ -17984,7 +18007,6 @@ app.post("/api/apply", async (req, res) => {
       });
     }
 
-
     // Lock slot row
     const [[slot]] = await connection.query(`
       SELECT 
@@ -17992,14 +18014,12 @@ app.post("/api/apply", async (req, res) => {
         COUNT(DISTINCT pt.person_id) AS used_slots
       FROM enrollment.curriculum_table c
       JOIN admission.program_slots ps
-        ON ps.program_id = c.program_id
-       AND ps.year_id = c.year_id
+        ON ps.curriculum_id = c.curriculum_id
       LEFT JOIN admission.person_table pt
         ON pt.program = c.curriculum_id
       WHERE c.curriculum_id = ?
-        AND c.year_id = ?
       FOR UPDATE
-    `, [curriculum_id, year_id]);
+    `, [curriculum_id]);
 
     if (!slot) {
       await connection.rollback();
@@ -18034,12 +18054,10 @@ app.post("/api/apply", async (req, res) => {
   }
 });
 
-
-
 app.post("/api/program-slots", async (req, res) => {
-  const { year_id, program_id, max_slots } = req.body;
+  const { curriculum_id, max_slots } = req.body;
 
-  if (!year_id || !program_id || !max_slots) {
+  if (!curriculum_id || !max_slots) {
     return res.status(400).json({ message: "Missing required fields" });
   }
 
@@ -18048,16 +18066,16 @@ app.post("/api/program-slots", async (req, res) => {
     const [[existing]] = await db.query(`
       SELECT slot_id
       FROM admission.program_slots
-      WHERE year_id = ? AND program_id = ?
-    `, [year_id, program_id]);
+      WHERE curriculum_id = ?
+    `, [curriculum_id]);
 
     if (existing) {
       // UPDATE
       await db.query(`
         UPDATE admission.program_slots
         SET max_slots = ?
-        WHERE year_id = ? AND program_id = ?
-      `, [max_slots, year_id, program_id]);
+        WHERE curriculum_id = ?
+      `, [max_slots, curriculum_id]);
 
       return res.json({ message: "Program slots updated" });
     }
@@ -18065,80 +18083,15 @@ app.post("/api/program-slots", async (req, res) => {
     // INSERT
     await db.query(`
       INSERT INTO admission.program_slots
-      (year_id, program_id, max_slots, created_at)
-      VALUES (?, ?, ?, NOW())
-    `, [year_id, program_id, max_slots]);
+      (curriculum_id, max_slots, created_at)
+      VALUES (?, ?, NOW())
+    `, [curriculum_id, max_slots]);
 
     res.json({ message: "Program slots created" });
 
   } catch (err) {
     console.error("Error saving program slots:", err);
     res.status(500).json({ message: "Failed to save program slots" });
-  }
-});
-
-app.post("/api/apply-program", async (req, res) => {
-  const { person_id, program_id, year_id, semester_id } = req.body;
-
-  const conn = await db.getConnection();
-  try {
-    await conn.beginTransaction();
-
-    // 🔒 Lock quota row
-    const [[slot]] = await conn.query(
-      `SELECT max_slots
-       FROM program_slots
-       WHERE program_id = ? AND year_id = ? AND semester_id = ? 
-       FOR UPDATE`,
-      [program_id, year_id, semester_id]
-    );
-
-    if (!slot) {
-      throw new Error("Program slot not configured");
-    }
-
-    // 📊 Count used slots
-    const [[count]] = await conn.query(
-      `SELECT COUNT(*) AS total
-       FROM applied_programs
-       WHERE program_id = ? AND year_id = ? AND semester_id = ?` ,
-      [program_id, year_id, semester_id]
-    );
-
-    if (count.total >= slot.max_slots) {
-      await conn.rollback();
-      return res.status(409).json({ message: "Program is FULL" });
-    }
-
-    // 🚫 Prevent double apply
-    const [existing] = await conn.query(
-      `SELECT applied_id
-       FROM applied_programs
-       WHERE person_id = ? AND year_id = ? AND semester_id = ?`,
-      [person_id, year_id, semester_id]
-    );
-
-    if (existing.length) {
-      await conn.rollback();
-      return res.status(409).json({ message: "Already applied" });
-    }
-
-    // ✅ Consume slot
-    await conn.query(
-      `INSERT INTO applied_programs (person_id, program_id, year_id, semester_id)
-       VALUES (?, ?, ?, ?)`,
-      [person_id, program_id, year_id, semester_id]
-    );
-
-    await conn.commit();
-    res.json({ message: "Application successful" });
-
-  } catch (err) {
-    await conn.rollback();
-    console.error(err);
-    res.status(500).json({ message: "Server error" });
-  } finally {
-    conn.release();
   }
 });
 

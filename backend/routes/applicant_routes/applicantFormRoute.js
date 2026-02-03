@@ -44,7 +44,7 @@ const allowedFields = new Set([
   "vaccine1Brand", "vaccine1Date", "vaccine2Brand", "vaccine2Date",
   "booster1Brand", "booster1Date", "booster2Brand", "booster2Date",
   "chestXray", "cbc", "urinalysis", "otherworkups", "symptomsToday",
-  "remarks", "termsOfAgreement", "current_step"
+  "remarks","termsOfAgreement", "created_at", "current_step"
 ]);
 
 router.get("/person/:id", async (req, res) => {
@@ -79,9 +79,11 @@ router.put("/person/:id", async (req, res) => {
 
     // 🧼 Clean + FILTER only allowed columns
     const cleanedEntries = Object.entries(req.body)
-      .filter(([key, value]) => allowedFields.has(key)) // ❗ ignores applicant_number
+      .filter(([key, value]) => allowedFields.has(key))
       .filter(([_, value]) => value !== undefined)
       .map(([key, value]) => [key, value === "" ? null : value]);
+
+    console.log("Entry: ", Object.fromEntries(cleanedEntries));
 
     if (cleanedEntries.length === 0) {
       return res.status(400).json({ error: "No valid fields to update" });

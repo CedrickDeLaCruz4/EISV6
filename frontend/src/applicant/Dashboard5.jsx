@@ -118,8 +118,6 @@ const Dashboard5 = (props) => {
     }
   }, []);
 
-
-
   const keys = JSON.parse(localStorage.getItem("dashboardKeys") || "{}");
 
   const steps = [
@@ -154,14 +152,22 @@ const Dashboard5 = (props) => {
   };
 
   // Do not alter
-  const handleUpdate = async (data) => {
+  const handleUpdate = async () => {
+    const currentDate = new Date();
+    const formattedDate = currentDate.toISOString().split("T")[0];
+
+    const updatedPerson = {
+      ...person,
+      created_at: person.created_at // Only add if not already set
+    };
+
     try {
-      await axios.put(`${API_BASE_URL}/form/person/${userID}`, data);
+      await axios.put(`${API_BASE_URL}/form/person/${userID}`, updatedPerson);
+      console.log("Auto-saved with created_at:", updatedPerson.created_at);
     } catch (error) {
       console.error("Auto-save failed:", error);
     }
   };
-
 
 
   // Real-time save on every character typed
@@ -172,7 +178,7 @@ const Dashboard5 = (props) => {
       [name]: type === "checkbox" ? (checked ? 1 : 0) : value,
     };
     setPerson(updatedPerson);
-    handleUpdate({ [name]: type === "checkbox" ? (checked ? 1 : 0) : value });
+    handleUpdate(updatedPerson);
   };
 
 
@@ -186,6 +192,7 @@ const Dashboard5 = (props) => {
   };
 
   const [errors, setErrors] = useState({});
+  
   const isFormValid = () => {
     let newErrors = {};
     let isValid = true;
@@ -204,9 +211,8 @@ const Dashboard5 = (props) => {
     setSnack(prev => ({ ...prev, open: false }));
   };
 
-
   // Add this state at the top if not already:
-  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "warning" });
+  const [snackbar, setSnackbar] = useState({ open: false, message: "", severity: "success" });
 
   // Snackbar close handler
   const handleCloseSnackbar = (event, reason) => {
@@ -237,13 +243,7 @@ const Dashboard5 = (props) => {
     }
 
     try {
-      // 🔒 THIS IS THE SLOT-LOCKING API
-      await axios.post(`${API_BASE_URL}/api/apply-program`, {
-        person_id: userID,
-        program_id: person.program,
-        year_id: activeYearId,
-        semester_id: activeSemesterId,
-      });
+
 
       console.log(activeSemesterId)
 
@@ -377,7 +377,7 @@ const Dashboard5 = (props) => {
 
   // dot not alter
   return (
-    <Box sx={{ height: "calc(100vh - 150px)", overflowY: "auto", paddingRight: 1, backgroundColor: "transparent", mt: 1, padding: 2 }}>
+       <Box sx={{ height: "calc(100vh - 150px)", overflowY: "auto", paddingRight: 1, backgroundColor: "transparent", mt: 1, padding: 2 }}>
 
       {showPrintView && (
         <div ref={divToPrintRef} style={{ display: "block" }}>
