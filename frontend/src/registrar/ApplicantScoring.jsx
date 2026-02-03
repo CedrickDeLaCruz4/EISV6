@@ -344,7 +344,6 @@ const ApplicantScoring = () => {
         program: "",
         created_at: "",
         middle_code: "",
-        created_at: ""
     });
     const [allApplicants, setAllApplicants] = useState([]);
 
@@ -516,7 +515,7 @@ const ApplicantScoring = () => {
                 programInfo?.dprtmnt_name === selectedDepartmentFilter;
 
             /* 📅 CREATED AT — Manila-safe date parsing */
-            const appliedDate = new Date(personData.created_at + "T00:00:00");
+            const appliedDate = new Date(personData.created_at.split("T")[0]);
 
             const applicantAppliedYear = appliedDate.getFullYear();
 
@@ -586,8 +585,8 @@ const ApplicantScoring = () => {
             }
 
             /* ⭐ IF TIE → FIRST COME FIRST SERVE */
-            const dateA = new Date(a.created_at + "T00:00:00");
-            const dateB = new Date(b.created_at + "T00:00:00");
+            const dateA = new Date(a.created_at.split("T")[0]);
+            const dateB = new Date(b.created_at.split("T")[0]);
 
             return dateA - dateB;  // earliest submission first
         });
@@ -1785,11 +1784,11 @@ th, td {
                                         sx={{ textAlign: "center", border: `2px solid ${borderColor}`, fontSize: "12px" }}
                                     >
                                         {(() => {
-                                            if (!person.created_at) return "";
+                                            if (!person.created_at.split("T")[0]) return "";
 
-                                            const date = new Date(person.created_at + "T00:00:00");
+                                            const date = new Date(person.created_at.split("T")[0]);
 
-                                            if (isNaN(date)) return person.created_at;
+                                            if (isNaN(date)) return person.created_at.split("T")[0];
 
                                             return date.toLocaleDateString("en-US", {
                                                 year: "numeric",

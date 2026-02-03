@@ -531,7 +531,7 @@ const QualifyingExamScore = () => {
             selectedProgramFilter === "" || programInfo?.program_code === selectedProgramFilter;
 
         /* 📅 CREATED_AT — FIXED TO MANILA TIME */
-        const appliedDate = new Date(personData.created_at + "T00:00:00");
+        const appliedDate = new Date(personData.created_at.split("T")[0]);
         const applicantAppliedYear = appliedDate.getFullYear();
 
         const schoolYear = schoolYears.find((sy) => sy.year_id === selectedSchoolYear);
@@ -575,8 +575,8 @@ const QualifyingExamScore = () => {
                 if (bTotal !== aTotal) return bTotal - aTotal;
 
                 /* ⭐ THEN BY CREATED_AT USING MANILA SAFE PARSING */
-                const dateA = new Date(a.created_at + "T00:00:00");
-                const dateB = new Date(b.created_at + "T00:00:00");
+                const dateA = new Date(a.created_at.split("T")[0]);
+                const dateB = new Date(b.created_at.split("T")[0]);
 
                 return dateA - dateB; // earliest first
             })
@@ -1130,7 +1130,7 @@ th, td {
             );
 
             // School year filter: compare applicant year with selectedSchoolYear
-            const applicantAppliedYear = new Date(p.created_at).getFullYear();
+            const applicantAppliedYear = new Date(p.created_at.split("T")[0]).getFullYear();
             const schoolYear = schoolYears.find(sy => sy.year_id === selectedSchoolYear);
 
             const matchesDepartment =
@@ -1207,7 +1207,7 @@ th, td {
             );
 
             // School year filter: compare applicant year with selectedSchoolYear
-            const applicantAppliedYear = new Date(p.created_at).getFullYear();
+            const applicantAppliedYear = new Date(p.created_at.split("T")[0]).getFullYear();
             const schoolYear = schoolYears.find(sy => sy.year_id === selectedSchoolYear);
 
             const matchesDepartment =
@@ -1503,7 +1503,7 @@ Thank you, best regards
                 );
 
                 // School year filter: compare applicant year with selectedSchoolYear
-                const applicantAppliedYear = new Date(p.created_at).getFullYear();
+                const applicantAppliedYear = new Date(p.created_at.split("T")[0]).getFullYear();
                 const schoolYear = schoolYears.find(sy => sy.year_id === selectedSchoolYear);
 
                 const matchesDepartment =
@@ -2349,7 +2349,23 @@ Thank you, best regards
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {currentPersons.map((person, index) => {
+                        {currentPersons.length === 0 ? (
+                            <TableRow>
+                                <TableCell
+                                    colSpan={14} // 👈 adjust if you add/remove columns
+                                    sx={{
+                                        textAlign: "center",
+                                        py: 3,
+                                        fontStyle: "italic",
+                                        color: "gray",
+                                        border: `2px solid ${borderColor}`,
+                                    }}
+                                >
+                                    No Applicants available.
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            currentPersons.map((person, index) => {
                             const qualifyingExam = editScores[person.person_id]?.qualifying_exam_score ?? person.qualifying_exam_score ?? 0;
                             const qualifyingInterview = editScores[person.person_id]?.qualifying_interview_score ?? person.qualifying_interview_score ?? 0;
                             const computedTotalAve = (Number(qualifyingExam) + Number(qualifyingInterview)) / 2;
@@ -2452,32 +2468,49 @@ Thank you, best regards
 
                                     <TableCell sx={{ border: `2px solid ${borderColor}`, textAlign: "center", fontSize: "13px", }}>
                                         {person.interview_status === "Accepted" ? (
-                                            <Box
-                                                display="flex"
-                                                justifyContent="center"
-                                                alignItems="center"
-                                                gap={2}
-                                                sx={{ width: "100%" }}
-                                            >
+                                            person.action === 1 && person.email_sent === 1 ? (
                                                 <Button
                                                     variant="contained"
-                                                    color="error"
-                                                    size="small"
-                                                    sx={{ width: "100px", height: "35px", fontSize: "12px" }}
-                                                    onClick={() => handleUnassignImmediate(person.applicant_number)}
+                                                    disabled
+                                                    sx={{
+                                                        width: "220px",
+                                                        height: "35px",
+                                                        fontSize: "12px",
+                                                        backgroundColor: "#B0B0B0",
+                                                        color: "white",
+                                                        cursor: "not-allowed",
+                                                    }}
                                                 >
-                                                    Unassign
+                                                    📧 Email Already Sent
                                                 </Button>
+                                            ) : (
+                                                <Box
+                                                    display="flex"
+                                                    justifyContent="center"
+                                                    alignItems="center"
+                                                    gap={2}
+                                                    sx={{ width: "100%" }}
+                                                >
+                                                    <Button
+                                                        variant="contained"
+                                                        color="error"
+                                                        size="small"
+                                                        sx={{ width: "100px", height: "35px", fontSize: "12px" }}
+                                                        onClick={() => handleUnassignImmediate(person.applicant_number)}
+                                                    >
+                                                        Unassign
+                                                    </Button>
 
-                                                <Button
-                                                    variant="contained"
-                                                    color="success"
-                                                    onClick={() => handleOpenDialog(null)} // for batch mode
-                                                    sx={{ width: "100px", height: "35px", fontSize: "12px" }}
-                                                >
-                                                    Send Email
-                                                </Button>
-                                            </Box>
+                                                    <Button
+                                                        variant="contained"
+                                                        color="success"
+                                                        onClick={() => handleOpenDialog(null)} // batch mode
+                                                        sx={{ width: "100px", height: "35px", fontSize: "12px" }}
+                                                    >
+                                                        Send Email
+                                                    </Button>
+                                                </Box>
+                                            )
                                         ) : (
                                             <Button
                                                 variant="contained"
@@ -2488,16 +2521,16 @@ Thank you, best regards
                                             >
                                                 Assign
                                             </Button>
-
                                         )}
+
                                     </TableCell>
                                     <TableCell sx={{ border: `2px solid ${borderColor}`, textAlign: "center", fontSize: "13px", }}>
                                         {(() => {
-                                            if (!person.created_at) return "";
+                                            if (!person.created_at.split("T")[0]) return "";
 
-                                            const date = new Date(person.created_at + "T00:00:00");
+                                            const date = new Date(person.created_at.split("T")[0]);
 
-                                            if (isNaN(date)) return person.created_at;
+                                            if (isNaN(date)) return person.created_at.split("T")[0];
 
                                             return date.toLocaleDateString("en-US", {
                                                 year: "numeric",
@@ -2525,7 +2558,8 @@ Thank you, best regards
 
                                 </TableRow>
                             );
-                        })}
+                            })
+                        )}
                     </TableBody>
 
 

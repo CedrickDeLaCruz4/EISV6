@@ -699,8 +699,6 @@ const AssignScheduleToApplicants = () => {
     return 0;
   });
 
-
-
   // ✅ Step 3: Pagination (use sortedPersons instead of filteredPersons)
   const totalPages = Math.ceil(sortedPersons.length / itemsPerPage);
   const indexOfLastItem = currentPage * itemsPerPage;

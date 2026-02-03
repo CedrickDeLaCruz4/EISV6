@@ -222,7 +222,7 @@ const Dashboard5 = (props) => {
 
   // Example: replace previous calls with this:
   const showSnackbar = (message) => {
-    setSnackbar({ open: true, message, severity: "warning" });
+    setSnackbar({ open: true, message, severity: "success" });
   };
 
   const submitFinalApplication = async () => {

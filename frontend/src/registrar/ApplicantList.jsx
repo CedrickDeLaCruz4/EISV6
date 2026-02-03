@@ -560,7 +560,7 @@ const ApplicantList = () => {
                 programInfo?.dprtmnt_name === selectedDepartmentFilter;
 
             /* 📅 YEAR (safe date parsing) */
-            const appliedDate = new Date(personData.created_at + "T00:00:00");
+            const appliedDate = new Date(personData.created_at.split("T")[0]);
             const applicantAppliedYear = appliedDate.getFullYear();
 
             const schoolYear = schoolYears.find((sy) => sy.year_id === selectedSchoolYear);
@@ -615,8 +615,8 @@ const ApplicantList = () => {
 
         /* 🔽 SORTING */
         .sort((a, b) => {
-            const dateA = new Date(a.created_at + "T00:00:00");
-            const dateB = new Date(b.created_at + "T00:00:00");
+            const dateA = new Date(a.created_at.split("T")[0]);
+            const dateB = new Date(b.created_at.split("T")[0]);
 
             // 🔽 Primary Sorting (what user selects)
             if (sortBy === "name") {
@@ -966,7 +966,7 @@ th {
                       <td>${person.last_name}, ${person.first_name} ${person.middle_name ?? ""} ${person.extension ?? ""}</td>
                       <td>${person.program_code || ""}</td>
                       <td>${person.generalAverage1 ?? ""}</td>
-                      <td>${new Date(person.created_at).toLocaleDateString("en-PH", {
+                      <td>${new Date(person.created_at.split("T")[0]).toLocaleDateString("en-PH", {
                         year: "numeric",
                         month: "short",
                         day: "2-digit",
@@ -1652,210 +1652,226 @@ th {
                     </Dialog>
 
                     <TableBody>
-                        {currentPersons.map((person, index) => (
-                         <TableRow
-    key={person.person_id}
-    sx={{
-        backgroundColor:
-            Number(person.submitted_documents) === 1
-                ? "#C8E6C9" // 🌿 light green when submitted
-                : isDuplicateApplicant(person)
-                ? "#FFA50080" // orange for duplicates
-                : "transparent",
-
-        color:
-            Number(person.submitted_documents) === 1
-                ? "black"
-                : isDuplicateApplicant(person)
-                ? "black"
-                : "inherit",
-
-        fontWeight:
-            Number(person.submitted_documents) === 1
-                ? "bold"
-                : isDuplicateApplicant(person)
-                ? "bold"
-                : "normal",
-    }}
->
-
-                                {/* # */}
-                                <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
-                                    {index + 1}
+                        {currentPersons.length === 0 ? (
+                            <TableRow>
+                                <TableCell
+                                    colSpan={10}
+                                    sx={{
+                                        textAlign: "center",
+                                        py: 3,
+                                        color: "gray",
+                                        border: `2px solid ${borderColor}`,
+                                    }}
+                                >
+                                    No applicants found.
                                 </TableCell>
+                            </TableRow>
+                        ) : (
+                            currentPersons.map((person, index) => (
+                                <TableRow
+                                    key={person.person_id}
+                                    sx={{
+                                        backgroundColor:
+                                            Number(person.submitted_documents) === 1
+                                                ? "#C8E6C9" // 🌿 light green when submitted
+                                                : isDuplicateApplicant(person)
+                                                ? "#FFA50080" // orange for duplicates
+                                                : "transparent",
 
-                                {/* Submitted Checkbox */}
-                                <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
-                                    <Checkbox
-                                        disabled
-                                        checked={Number(person.submitted_documents) === 1}
-                                        onChange={(e) => {
-                                            const checked = e.target.checked;
-                                            setConfirmMessage(
-                                                `Are you sure you want to mark this applicant’s Original Documents as ${checked ? "Submitted" : "Unsubmitted"}?`
-                                            );
-                                            setConfirmAction(() => async () => {
-                                                setPersons((prev) =>
-                                                    prev.map((p) =>
-                                                        p.person_id === person.person_id
-                                                            ? { ...p, submitted_documents: checked ? 1 : 0 }
-                                                            : p
-                                                    )
+                                        color:
+                                            Number(person.submitted_documents) === 1
+                                                ? "black"
+                                                : isDuplicateApplicant(person)
+                                                ? "black"
+                                                : "inherit",
+
+                                        fontWeight:
+                                            Number(person.submitted_documents) === 1
+                                                ? "bold"
+                                                : isDuplicateApplicant(person)
+                                                ? "bold"
+                                                : "normal",
+                                    }}
+                                >
+
+                                    {/* # */}
+                                    <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
+                                        {index + 1}
+                                    </TableCell>
+
+                                    {/* Submitted Checkbox */}
+                                    <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
+                                        <Checkbox
+                                            disabled
+                                            checked={Number(person.submitted_documents) === 1}
+                                            onChange={(e) => {
+                                                const checked = e.target.checked;
+                                                setConfirmMessage(
+                                                    `Are you sure you want to mark this applicant’s Original Documents as ${checked ? "Submitted" : "Unsubmitted"}?`
                                                 );
-                                                await handleSubmittedDocumentsChange(
-                                                    person.upload_id,
-                                                    checked,
-                                                    person.person_id
-                                                );
-                                            });
-                                            setConfirmOpen(true);
-                                        }}
+                                                setConfirmAction(() => async () => {
+                                                    setPersons((prev) =>
+                                                        prev.map((p) =>
+                                                            p.person_id === person.person_id
+                                                                ? { ...p, submitted_documents: checked ? 1 : 0 }
+                                                                : p
+                                                        )
+                                                    );
+                                                    await handleSubmittedDocumentsChange(
+                                                        person.upload_id,
+                                                        checked,
+                                                        person.person_id
+                                                    );
+                                                });
+                                                setConfirmOpen(true);
+                                            }}
+                                            sx={{
+                                                color: "maroon",
+                                                "&.Mui-checked": { color: "maroon" },
+                                                transform: "scale(1.1)",
+                                                p: 0,
+                                            }}
+                                        />
+                                    </TableCell>
+
+                                    {/* Applicant ID */}
+                                    <TableCell
                                         sx={{
-                                            color: "maroon",
-                                            "&.Mui-checked": { color: "maroon" },
-                                            transform: "scale(1.1)",
+                                            textAlign: "center",
+                                            border: `2px solid ${borderColor}`,
+                                            cursor: "pointer",
+                                            color: "blue"
+                                        }}
+                                        onClick={() => handleRowClick(person.person_id)}
+                                    >
+                                        {person.applicant_number ?? "N/A"}
+                                    </TableCell>
+
+                                    {/* Name */}
+                                    <TableCell
+                                        sx={{
+                                            textAlign: "left",
+                                            border: `2px solid ${borderColor}`,
+                                            cursor: "pointer",
+                                            color: "blue"
+                                        }}
+                                        onClick={() => handleRowClick(person.person_id)}
+                                    >
+                                        {`${person.last_name}, ${person.first_name} ${person.middle_name ?? ""} ${person.extension ?? ""}`}
+                                    </TableCell>
+
+                                    {/* Program */}
+                                    <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
+                                        {person.program_code || ""}
+                                    </TableCell>
+
+                                    {/* SHS GWA */}
+                                    <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
+                                        {person.generalAverage1}
+                                    </TableCell>
+
+                                    {/* Strand */}
+                                    <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
+                                        {person.strand}
+                                    </TableCell>
+
+                                    {/* Date Applied */}
+                                    <TableCell
+                                        sx={{ textAlign: "center", border: `2px solid ${borderColor}`, fontSize: "12px" }}
+                                    >
+                                        {(() => {
+                                            if (!person.created_at.split("T")[0]) return "";
+
+                                            const date = new Date(person.created_at.split("T")[0]);
+
+                                            if (isNaN(date)) return person.created_at.split("T")[0];
+
+                                            return date.toLocaleDateString("en-US", {
+                                                year: "numeric",
+                                                month: "long",
+                                                day: "numeric",
+                                            });
+                                        })()}
+                                    </TableCell>
+
+                                    {/* Status */}
+                                    <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
+                                        {getApplicantStatus(person)}
+                                    </TableCell>
+
+                                    {/* Docs Button */}
+                                    <TableCell
+                                        sx={{
+                                            border: `2px solid black`,
+                                            textAlign: "center",
+                                            verticalAlign: "middle",
+                                        
+
                                             p: 0,
                                         }}
-                                    />
-                                </TableCell>
-
-                                {/* Applicant ID */}
-                                <TableCell
-                                    sx={{
-                                        textAlign: "center",
-                                        border: `2px solid ${borderColor}`,
-                                        cursor: "pointer",
-                                         color: "blue"
-                                    }}
-                                    onClick={() => handleRowClick(person.person_id)}
-                                >
-                                    {person.applicant_number ?? "N/A"}
-                                </TableCell>
-
-                                {/* Name */}
-                                <TableCell
-                                    sx={{
-                                        textAlign: "left",
-                                        border: `2px solid ${borderColor}`,
-                                        cursor: "pointer",
-                                        color: "blue"
-                                    }}
-                                    onClick={() => handleRowClick(person.person_id)}
-                                >
-                                    {`${person.last_name}, ${person.first_name} ${person.middle_name ?? ""} ${person.extension ?? ""}`}
-                                </TableCell>
-
-                                {/* Program */}
-                                <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
-                                    {person.program_code || ""}
-                                </TableCell>
-
-                                {/* SHS GWA */}
-                                <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
-                                    {person.generalAverage1}
-                                </TableCell>
-
-                                {/* Strand */}
-                                <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
-                                    {person.strand}
-                                </TableCell>
-
-                                {/* Date Applied */}
-                                <TableCell
-                                    sx={{ textAlign: "center", border: `2px solid ${borderColor}`, fontSize: "12px" }}
-                                >
-                                    {(() => {
-                                        if (!person.created_at) return "";
-
-                                        const date = new Date(person.created_at + "T00:00:00");
-
-                                        if (isNaN(date)) return person.created_at;
-
-                                        return date.toLocaleDateString("en-US", {
-                                            year: "numeric",
-                                            month: "long",
-                                            day: "numeric",
-                                        });
-                                    })()}
-                                </TableCell>
-
-                                {/* Status */}
-                                <TableCell sx={{ textAlign: "center", border: `2px solid ${borderColor}` }}>
-                                    {getApplicantStatus(person)}
-                                </TableCell>
-
-                                {/* Docs Button */}
-                                <TableCell
-                                    sx={{
-                                        border: `2px solid black`,
-                                        textAlign: "center",
-                                        verticalAlign: "middle",
-                                    
-
-                                        p: 0,
-                                    }}
-                                >
-                                    <Box
-                                        sx={{
-                                            display: "flex",
-                                            justifyContent: "center",
-                                            alignItems: "center",
-                                            height: "100%",
-                                            minHeight: "42px",
-                                        }}
                                     >
-                                        <Button
-                                            variant="outlined"
-                                            size="small"
-                                            onClick={() => handleOpenDialog(person)}
+                                        <Box
                                             sx={{
-                                                width: "160px",
-                                                backgroundColor:
-                                                    person.submitted_documents === 1 &&
-                                                        person.registrar_status === 1 &&
-                                                        Array.isArray(person.missing_documents) &&
-                                                        person.missing_documents.length === 0
-                                                        ? "#4CAF50"
-                                                        : Array.isArray(person.missing_documents) &&
-                                                            person.missing_documents.length > 0
-                                                            ? "#FFD580"
-                                                            : "#D6F0FF",
-                                                border: "3px solid black",
-                                                color:
-                                                    person.submitted_documents === 1 &&
-                                                        person.registrar_status === 1 &&
-                                                        Array.isArray(person.missing_documents) &&
-                                                        person.missing_documents.length === 0
-                                                        ? "white"
-                                                        : "black",
-                                                fontWeight: "bold",
-                                                fontSize: "0.875rem",
-                                                whiteSpace: "nowrap",
-                                                "&:hover": {
+                                                display: "flex",
+                                                justifyContent: "center",
+                                                alignItems: "center",
+                                                height: "100%",
+                                                minHeight: "42px",
+                                            }}
+                                        >
+                                            <Button
+                                                variant="outlined"
+                                                size="small"
+                                                onClick={() => handleOpenDialog(person)}
+                                                sx={{
+                                                    width: "160px",
                                                     backgroundColor:
                                                         person.submitted_documents === 1 &&
                                                             person.registrar_status === 1 &&
                                                             Array.isArray(person.missing_documents) &&
                                                             person.missing_documents.length === 0
-                                                            ? "#45A049"
+                                                            ? "#4CAF50"
                                                             : Array.isArray(person.missing_documents) &&
                                                                 person.missing_documents.length > 0
-                                                                ? "#FFC04D"
-                                                                : "#B9E3FF",
-                                                },
-                                            }}
-                                        >
-                                            {person.submitted_documents === 1 &&
-                                                person.registrar_status === 1 &&
-                                                Array.isArray(person.missing_documents) &&
-                                                person.missing_documents.length === 0
-                                                ? "✅ Completed"
-                                                : "📋 Missing Docs"}
-                                        </Button>
-                                    </Box>
-                                </TableCell>
-                            </TableRow>
-                        ))}
+                                                                ? "#FFD580"
+                                                                : "#D6F0FF",
+                                                    border: "3px solid black",
+                                                    color:
+                                                        person.submitted_documents === 1 &&
+                                                            person.registrar_status === 1 &&
+                                                            Array.isArray(person.missing_documents) &&
+                                                            person.missing_documents.length === 0
+                                                            ? "white"
+                                                            : "black",
+                                                    fontWeight: "bold",
+                                                    fontSize: "0.875rem",
+                                                    whiteSpace: "nowrap",
+                                                    "&:hover": {
+                                                        backgroundColor:
+                                                            person.submitted_documents === 1 &&
+                                                                person.registrar_status === 1 &&
+                                                                Array.isArray(person.missing_documents) &&
+                                                                person.missing_documents.length === 0
+                                                                ? "#45A049"
+                                                                : Array.isArray(person.missing_documents) &&
+                                                                    person.missing_documents.length > 0
+                                                                    ? "#FFC04D"
+                                                                    : "#B9E3FF",
+                                                    },
+                                                }}
+                                            >
+                                                {person.submitted_documents === 1 &&
+                                                    person.registrar_status === 1 &&
+                                                    Array.isArray(person.missing_documents) &&
+                                                    person.missing_documents.length === 0
+                                                    ? "✅ Completed"
+                                                    : "📋 Missing Docs"}
+                                            </Button>
+                                        </Box>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
                     </TableBody>
 
 

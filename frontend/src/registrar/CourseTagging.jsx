@@ -352,6 +352,7 @@ const CourseTagging = () => {
       const courseRes = await axios.get(
         `${API_BASE_URL}/api/search-student/${sectionId}`
       );
+      
       if (courseRes.data.length > 0) {
         setCurr(courseRes.data[0].curriculum_id);
         setCourseCode(courseRes.data[0].program_code);
@@ -699,7 +700,7 @@ const CourseTagging = () => {
         person_id2,
         studentNumber: studentNum,
         section: section,
-        activeCurriculum: active_curriculum,
+        activeCurriculum: effectiveProgram,
         yearLevel,
         courseCode: courseCode,
         courseDescription: courseDescription,
@@ -711,7 +712,7 @@ const CourseTagging = () => {
       localStorage.setItem("token2", token2);
       localStorage.setItem("person_id2", person_id2);
       localStorage.setItem("studentNumber", studentNum);
-      localStorage.setItem("activeCurriculum", active_curriculum);
+      localStorage.setItem("activeCurriculum", effectiveProgram);
       localStorage.setItem("yearLevel", yearLevel);
       localStorage.setItem("courseCode", courseCode);
       localStorage.setItem("courseDescription", courseDescription);
@@ -725,7 +726,7 @@ const CourseTagging = () => {
       setUserFirstName(first_name);
       setUserMiddleName(middle_name);
       setUserLastName(last_name);
-      setCurr(active_curriculum);
+      setCurr(effectiveProgram);
       setCourseCode(courseCode);
       setCourseDescription(courseDescription);
       setPersonID(person_id2);
