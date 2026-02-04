@@ -121,6 +121,8 @@ const TOSF = () => {
   };
 
   const [tosfData, setTosfData] = useState([]);
+
+
   const [formData, setFormData] = useState({
     athletic_fee: "",
     cultural_fee: "",
@@ -129,7 +131,15 @@ const TOSF = () => {
     library_fee: "",
     medical_and_dental_fee: "",
     registration_fee: "",
+    school_id_fees: "",   // ✅ ADD THIS
+    nstp_fees: "",
+    computer_fees: "",
+    laboratory_fees: "",
   });
+
+
+
+
   const [editingId, setEditingId] = useState(null);
 
   // Snackbar state
@@ -201,7 +211,12 @@ const TOSF = () => {
         library_fee: "",
         medical_and_dental_fee: "",
         registration_fee: "",
+        school_id_fees: "",   // ✅ ADD
+        nstp_fees: "",
+        computer_fees: "",
+        laboratory_fees: "",
       });
+
       setEditingId(null);
       fetchTosf();
     } catch (error) {
@@ -458,6 +473,8 @@ const TOSF = () => {
             ))}
           </Box>
 
+
+
           <Box sx={{ mt: 2, textAlign: "right" }}>
             <Button
               type="submit"
@@ -479,7 +496,12 @@ const TOSF = () => {
                     library_fee: "",
                     medical_and_dental_fee: "",
                     registration_fee: "",
+                    school_id_fees: "",   // ✅ ADD
+                    nstp_fees: "",
+                    computer_fees: "",
+                    laboratory_fees: "",
                   });
+
                 }}
                 variant="outlined"
                 color="secondary"
@@ -526,12 +548,33 @@ const TOSF = () => {
               <TableCell style={{ border: `2px solid ${borderColor}`, color: "white", textAlign: "center", fontWeight: "bold" }}>
                 Registration Fee
               </TableCell>
-              {/* <TableCell style={{ border: `2px solid ${borderColor}`, color: "white", textAlign: "center", fontWeight: "bold" }}>
+
+              <TableCell
+                style={{
+                  border: `2px solid ${borderColor}`,
+                  color: "white",
+                  textAlign: "center",
+                  fontWeight: "bold",
+                }}
+              >
+                School ID Fee
+              </TableCell>
+
+
+
+              <TableCell style={{ border: `2px solid ${borderColor}`, color: "white", textAlign: "center", fontWeight: "bold" }}>
+                NSTP Fee
+              </TableCell>
+              <TableCell style={{ border: `2px solid ${borderColor}`, color: "white", textAlign: "center", fontWeight: "bold" }}>
                 Computer Fee
-              </TableCell> */}
+              </TableCell>
+              <TableCell style={{ border: `2px solid ${borderColor}`, color: "white", textAlign: "center", fontWeight: "bold" }}>
+                Laboratory Fee
+              </TableCell>
               <TableCell style={{ border: `2px solid ${borderColor}`, color: "white", textAlign: "center", fontWeight: "bold" }}>
                 Actions
               </TableCell>
+
             </TableRow>
 
           </TableHead>
@@ -571,6 +614,22 @@ const TOSF = () => {
                   {item.registration_fee}
                 </TableCell>
 
+                <TableCell sx={{ border: `2px solid ${borderColor}`, textAlign: "center" }}>
+                  {item.school_id_fees}
+                </TableCell>
+
+
+                <TableCell sx={{ border: `2px solid ${borderColor}`, textAlign: "center" }}>
+                  {item.nstp_fees}
+                </TableCell>
+
+                <TableCell sx={{ border: `2px solid ${borderColor}`, textAlign: "center" }}>
+                  {item.computer_fees}
+                </TableCell>
+
+                <TableCell sx={{ border: `2px solid ${borderColor}`, textAlign: "center" }}>
+                  {item.laboratory_fees}
+                </TableCell>
 
 
                 {/* ACTIONS SIDE BY SIDE */}
@@ -616,9 +675,8 @@ const TOSF = () => {
         </Table>
       </TableContainer>
 
-      {/* ================= FEE RULES MANAGEMENT ================= */}
       <Box sx={{ mt: 5 }}>
-        <Box
+        {/* <Box
           sx={{
             display: "flex",
             justifyContent: "flex-start",
@@ -637,18 +695,18 @@ const TOSF = () => {
           >
             EXTRA FEE
           </Typography>
-        </Box>
+        </Box> */}
 
         <hr style={{ border: "1px solid #ccc", width: "100%" }} />
         <br />
 
 
-
+        {/* 
         <Paper sx={{ p: 3, mb: 4, border: `2px solid ${borderColor}` }}>
           <form onSubmit={handleFeeSubmit}>
             <Grid container spacing={3}>
 
-              {/* ===== Fee Info ===== */}
+      
               <Grid item xs={12} md={4}>
                 <TextField
                   fullWidth
@@ -683,11 +741,11 @@ const TOSF = () => {
                   value={feeForm.amount}
                   onChange={handleFeeChange}
                   size="small"
-                // removed required to make it optional
+             
                 />
               </Grid>
 
-              {/* ===== Applicability ===== */}
+           
               <Grid item xs={12} md={6}>
                 <TextField
                   fullWidth
@@ -777,7 +835,6 @@ const TOSF = () => {
                 </Typography>
               </Grid>
 
-              {/* ===== Buttons ===== */}
               <Grid item xs={12} sx={{ textAlign: "right" }}>
                 <Button type="submit" variant="contained" color={editingFeeId ? "warning" : "primary"} sx={{ mr: 2 }}>
                   {editingFeeId ? "Update Fee" : "Add Fee"}
@@ -798,12 +855,12 @@ const TOSF = () => {
 
             </Grid>
           </form>
-        </Paper>
+        </Paper> */}
 
 
         {/* Fee Rules Table */}
         {/* Fee Rules Table */}
-        <TableContainer component={Paper} sx={{ border: `2px solid ${borderColor}` }}>
+        {/* <TableContainer component={Paper} sx={{ border: `2px solid ${borderColor}` }}>
           <Table>
             <TableHead sx={{ backgroundColor: settings?.header_color || "#1976d2" }}>
               <TableRow>
@@ -884,7 +941,7 @@ const TOSF = () => {
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </TableContainer> */}
 
       </Box>
 

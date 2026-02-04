@@ -93,8 +93,6 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
     guardian_middle_name: "", guardian_ext: "", guardian_nickname: "", guardian_address: "", guardian_contact: "", guardian_email: "", generalAverage1: "",
   });
 
-
-
   const [userID, setUserID] = useState("");
   const [user, setUser] = useState("");
   const [userRole, setUserRole] = useState("");
@@ -107,9 +105,7 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
     }
   }, [settings]);
 
-
   const [hasAccess, setHasAccess] = useState(null);
-
   const [approvedBy, setApprovedBy] = useState(null);
 
   useEffect(() => {
@@ -131,7 +127,6 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
 
 
   const pageId = 13;
-
   const [employeeID, setEmployeeID] = useState("");
 
   useEffect(() => {
@@ -379,6 +374,7 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
   const [course_unit, setCourseUnit] = useState(null);
   const [lab_unit, setLabUnit] = useState(null);
   const [year_desc, setYearDescription] = useState(null);
+  const [yearlevel, setYearLevelId] = useState(""); 
 
   useEffect(() => {
     if (!student_number || !student_number.trim()) return; // don't run if empty
@@ -449,6 +445,7 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
         setLabUnit(lab_unit);
         setPersonID(person_id2);
         setYearLevelDescription(yearLevelDescription);
+        setYearLevelId(yearLevel);
         setYearDescription(yearDesc);
 
         // 2. Fetch full student data (COR info)
@@ -532,8 +529,22 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
     }
   };
 
+  const [isHaveNSTP, setIsHaveNSTP] = useState(0);
+  const fetchNSTPFees = async () => {
+    try {
+      const res = await axios.get(
+        `${API_BASE_URL}/get_nstp/${currId}/${yearlevel}/${data[0].active_school_year_id}`
+      );
+      setIsHaveNSTP(res.data.total_nstp);
+    } catch (error) {
+      console.error("Error fetching data:", error);
+      showSnackbar("Error fetching data", "error");
+    }
+  };
+
   useEffect(() => {
     fetchTosf();
+    fetchNSTPFees();
   }, []);
 
   const [requestedData, setRequestedData] = useState({
@@ -2066,11 +2077,12 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
                       style={{
                         fontSize: "62.5%",
                         borderRight: "1px solid black",
+                        display: isHaveNSTP === 0 ? "none" : "block"
                       }}
                     >
                       <input
                         type="text"
-                        value={tosf[0]?.athletic_fee || "0"}
+                        value={tosf[0]?.nstp_fees || "0"}
                         readOnly
                         style={{
                           textAlign: "center",
@@ -2591,7 +2603,7 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
                     >
                       <input
                         type="text"
-                        value={tosf[0]?.computer_fee || "0"}
+                        value={tosf[0]?.computer_fees || "0"}
                         readOnly
                         style={{
                           textAlign: "center",
@@ -2745,12 +2757,13 @@ const CertificateOfRegistration = forwardRef(({ student_number }, divToPrintRef)
                           (totalLecFees + totalLabFees) +
                           Number(tosf[0]?.cultural_fee || 0) +
                           Number(tosf[0]?.athletic_fee || 0) +
+                          Number(tosf[0]?.nstp_fees || 0) +
                           Number(tosf[0]?.developmental_fee || 0) +
                           Number(tosf[0]?.guidance_fee || 0) +
                           Number(tosf[0]?.library_fee || 0) +
                           Number(tosf[0]?.medical_and_dental_fee || 0) +
                           Number(tosf[0]?.registration_fee || 0) +
-                          Number(tosf[0]?.computer_fee || 0)
+                          Number(tosf[0]?.computer_fees || 0)
                         }
                         readOnly
                         style={{

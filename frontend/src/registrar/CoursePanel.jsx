@@ -78,9 +78,7 @@ const CoursePanel = () => {
     lab_unit: "",
     prereq: "",
     corequisite: "",
-    iscomputer_lab: 0,
-    isnon_computer_lab: 0,
-    is_nstp: 0,
+
   });
 
 
@@ -240,23 +238,20 @@ const CoursePanel = () => {
         corequisite: course.corequisite || null,
       });
 
-
+      // Reset the form to empty values after adding
       setCourse({
-        course_code: item.course_code,
-        course_description: item.course_description,
-        course_unit: item.course_unit,
-        lec_unit: item.lec_unit,
-        lab_unit: item.lab_unit,
-        prereq: item.prereq || "",
-        corequisite: item.corequisite || "",
-        iscomputer_lab: item.iscomputer_lab,
-        isnon_computer_lab: item.isnon_computer_lab,
-        is_nstp: item.is_nstp,
+        course_code: "",
+        course_description: "",
+        course_unit: "",
+        lec_unit: "",
+        lab_unit: "",
+        prereq: "",
+        corequisite: "",
+    
       });
 
-
       showSnack("Course successfully added!", "success");
-      fetchCourses();
+      fetchCourses(); // refetch courses to update UI
     } catch (err) {
       showSnack(
         err.response?.data?.message || "Failed to add course.",
@@ -264,6 +259,8 @@ const CoursePanel = () => {
       );
     }
   };
+
+
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -314,9 +311,7 @@ const CoursePanel = () => {
       lab_unit: item.lab_unit,
       prereq: item.prereq || "",
       corequisite: item.corequisite || "",
-      iscomputer_lab: item.iscomputer_lab,
-      isnon_computer_lab: item.isnon_computer_lab,
-      is_nstp: item.is_nstp,
+ 
     });
 
     setEditMode(true);
@@ -350,9 +345,7 @@ const CoursePanel = () => {
         lab_unit: "",
         prereq: "",
         corequisite: "",
-        iscomputer_lab: 0,
-        isnon_computer_lab: 0,
-        is_nstp: 0,
+    
       });
     } catch (error) {
       showSnack(error.response?.data?.message || "Failed to update course.", "error");
@@ -384,6 +377,11 @@ const CoursePanel = () => {
     if (reason === "clickaway") return;
     setSnack((prev) => ({ ...prev, open: false }));
   };
+
+  const attachedFees = feeRules.filter(
+    fee => Number(fee.applies_to_all) === 1
+  );
+
 
 
   if (loading || hasAccess === null) {
@@ -580,37 +578,17 @@ const CoursePanel = () => {
           </Grid>
         </Grid>
 
-        {/* ===== ADDITIONAL FEES ===== */}
-        {/* ===== GLOBAL FEES ===== */}
-        {/* ===== GLOBAL FEES ===== */}
-        <Box sx={{ mt: 2 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: "bold", mb: 1 }}>
-            Additional Fees:
-          </Typography>
-
-          <FormControl>
-            <RadioGroup
-              value={selectedGlobalFees}
-              onChange={(e) =>
-                setSelectedGlobalFees([Number(e.target.value)])
-              }
-            >
-              {programFees.map((fee) => (
-                <FormControlLabel
-                  key={fee.fee_rule_id}
-                  value={fee.fee_rule_id}
-                  control={<Radio />}
-                  label={`${fee.description}: ₱${fee.amount}`}
-                />
-              ))}
-            </RadioGroup>
-          </FormControl>
-
-        </Box>
-
-
-
-
+        {/*<Grid item xs={12} md={4}>
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={course.is_nstp === 1}
+                onChange={(e) => setCourse(prev => ({ ...prev, is_nstp: e.target.checked ? 1 : 0 }))}
+              />
+            }
+            label="NSTP Course P150"
+          />
+        </Grid> */}
 
         {/* ===== ACTION BUTTON ===== */}
         <Box sx={{ mt: 3, textAlign: "right" }}>
@@ -624,7 +602,6 @@ const CoursePanel = () => {
           </Button>
         </Box>
       </Paper>
-
 
       <TableContainer component={Paper} sx={{ width: "100%", border: `2px solid ${borderColor}` }}>
         <Table>
@@ -853,57 +830,84 @@ const CoursePanel = () => {
             </thead>
 
             <tbody>
-              {currentCourses.map((c, index) => (
-                <tr key={c.course_id}>
-                  <td style={styles.tableCell}>{index + 1}</td>
-                  <td style={styles.tableCell}>{c.course_code}</td>
-                  <td style={styles.tableCell}>{c.course_description}</td>
-                  <td style={styles.tableCell}>{c.lec_unit}</td>
-                  <td style={styles.tableCell}>{c.lab_unit}</td>
-                  <td style={styles.tableCell}>{c.course_unit}</td>
-                  <td style={styles.tableCell}>{c.prereq}</td>
-                  <td style={styles.tableCell}>{c.corequisite}</td>
-                  <td style={styles.tableCell}>{c.iscomputer_lab ? "YES" : "NO"}</td>
-                  <td style={styles.tableCell}>{c.isnon_computer_lab ? "YES" : "NO"}</td>
-                  <td style={styles.tableCell}>
-                    <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                      <button
-                        onClick={() => handleEdit(c)}
-                        style={{
-                          backgroundColor: "green",
-                          color: "#fff",
-                          border: "none",
-                          padding: "6px 10px",
-                          width: "100px",
-                          borderRadius: 4,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => {
-                          setCourseToDelete(c);
-                          setOpenDeleteDialog(true);
-                        }}
-                        style={{
-                          backgroundColor: "#9E0000",
-                          color: "#fff",
-                          border: "none",
-                          width: "100px",
-                          padding: "6px 10px",
-                          borderRadius: 4,
-                          cursor: "pointer",
-                        }}
-                      >
-                        Delete
-                      </button>
+              {currentCourses.map((c, index) => {
+                // decide fee per course
+                const courseFee = feeRules.find(fee => {
+                  if (fee.fee_code === "NSTP_SPECIAL_FEE") {
+                    return Number(c.is_nstp) === 1;
+                  }
+                  if (fee.fee_code === "COMPUTER_LABORATORY_FEE") {
+                    return Number(c.iscomputer_lab) === 1;
+                  }
+                  if (fee.fee_code === "COURSE_WITH_LAB_FEE") {
+                    return Number(c.isnon_computer_lab) === 1;
+                  }
+                  return false;
+                });
 
-                    </div>
-                  </td>
-                </tr>
-              ))}
+
+                return (
+                  <tr key={c.course_id}>
+                    <td style={styles.tableCell}>{index + 1}</td>
+                    <td style={styles.tableCell}>{c.course_code}</td>
+                    <td style={styles.tableCell}>{c.course_description}</td>
+                    <td style={styles.tableCell}>{c.lec_unit}</td>
+                    <td style={styles.tableCell}>{c.lab_unit}</td>
+                    <td style={styles.tableCell}>{c.course_unit}</td>
+                    <td style={styles.tableCell}>{c.prereq}</td>
+                    <td style={styles.tableCell}>{c.corequisite}</td>
+                    <td style={styles.tableCell}>{c.iscomputer_lab ? "YES" : "NO"}</td>
+                    <td style={styles.tableCell}>{c.isnon_computer_lab ? "YES" : "NO"}</td>
+
+                    {/* ✅ SINGLE FEE CELL */}
+                    {/* <td style={styles.tableCell}>
+                      {courseFee ? courseFee.description : "—"}
+                    </td>
+                    <td style={styles.tableCell}>
+                      {courseFee ? `₱${Number(courseFee.amount).toFixed(2)}` : "₱0.00"}
+                    </td> */}
+
+                    <td style={styles.tableCell}>
+                      <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                        <button
+                          onClick={() => handleEdit(c)}
+                          style={{
+                            backgroundColor: "green",
+                            color: "#fff",
+                            border: "none",
+                            padding: "6px 10px",
+                            width: "100px",
+                            borderRadius: 4,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => {
+                            setCourseToDelete(c);
+                            setOpenDeleteDialog(true);
+                          }}
+                          style={{
+                            backgroundColor: "#9E0000",
+                            color: "#fff",
+                            border: "none",
+                            width: "100px",
+                            padding: "6px 10px",
+                            borderRadius: 4,
+                            cursor: "pointer",
+                          }}
+                        >
+                          Delete
+                        </button>
+
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
+
           </table>
         </div>
 

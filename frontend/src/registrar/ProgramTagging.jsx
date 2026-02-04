@@ -130,7 +130,13 @@ const ProgramTagging = () => {
     course_id: "",
     lec_fee: "",
     lab_fee: "",
+    iscomputer_lab: 0,
+    islaboratory_fee: 0,
+    is_nstp: 0,
+    amount: 0,
   });
+
+
 
   const [courseList, setCourseList] = useState([]);
   const [yearLevelList, setYearlevelList] = useState([]);
@@ -153,6 +159,14 @@ const ProgramTagging = () => {
       program.semester_description?.toLowerCase().includes(q)
     );
   });
+
+  useEffect(() => {
+    if (!searchQuery) {
+      setFilteredPrograms(taggedPrograms);
+    } else {
+      setFilteredPrograms(filteredTaggedPrograms);
+    }
+  }, [searchQuery, taggedPrograms]);
 
   const filteredCourses = courseList.filter((course) => {
     const words = courseSearch.toLowerCase().split(" ");
@@ -220,11 +234,22 @@ const ProgramTagging = () => {
   const fetchTaggedPrograms = async () => {
     try {
       const res = await axios.get(`${API_BASE_URL}/prgram_tagging_list`);
-      setTaggedPrograms(res.data);
+
+      const normalized = res.data.map(p => ({
+        ...p,
+        iscomputer_lab: Number(p.iscomputer_lab ?? 0),
+        islaboratory_fee: Number(p.islaboratory_fee ?? 0),
+        is_nstp: Number(p.is_nstp ?? 0),
+      }));
+
+      setTaggedPrograms(normalized);
+      setFilteredPrograms(normalized); // ✅ keeps table in sync
     } catch (err) {
       console.log(err);
     }
   };
+
+
 
   const handleChangesForEverything = (e) => {
     const { name, value, type } = e.target;
@@ -237,8 +262,20 @@ const ProgramTagging = () => {
 
 
   const handleInsertingProgTag = async () => {
-    const { curriculum_id, year_level_id, semester_id, course_id, lec_fee, lab_fee } = progTag;
+    const {
+      curriculum_id,
+      year_level_id,
+      semester_id,
+      course_id,
+      lec_fee,
+      lab_fee,
+      iscomputer_lab,
+      islaboratory_fee,
+      is_nstp,
+      amount,
+    } = progTag;
 
+    // ✅ Required fields
     if (!curriculum_id || !year_level_id || !semester_id || !course_id) {
       setSnackbar({
         open: true,
@@ -248,6 +285,7 @@ const ProgramTagging = () => {
       return;
     }
 
+    // ✅ Fee validation
     if (lec_fee < 0 || lab_fee < 0) {
       setSnackbar({
         open: true,
@@ -257,14 +295,14 @@ const ProgramTagging = () => {
       return;
     }
 
-    // 🔍 Prevent duplicate
+    // 🔍 Prevent duplicate (ignore self when editing)
     const isDuplicate = taggedPrograms.some(
       (p) =>
-        p.curriculum_id == curriculum_id &&
-        p.year_level_id == year_level_id &&
-        p.semester_id == semester_id &&
-        p.course_id == course_id &&
-        p.program_tagging_id !== editingId
+        Number(p.curriculum_id) === Number(curriculum_id) &&
+        Number(p.year_level_id) === Number(year_level_id) &&
+        Number(p.semester_id) === Number(semester_id) &&
+        Number(p.course_id) === Number(course_id) &&
+        Number(p.program_tagging_id) !== Number(editingId)
     );
 
     if (isDuplicate) {
@@ -276,20 +314,41 @@ const ProgramTagging = () => {
       return;
     }
 
-
     try {
       if (editingId) {
         await axios.put(
           `${API_BASE_URL}/program_tagging/${editingId}`,
-          progTag
+          {
+            curriculum_id,
+            year_level_id,
+            semester_id,
+            course_id,
+            lec_fee: Number(lec_fee) || 0,
+            lab_fee: Number(lab_fee) || 0,
+            iscomputer_lab: Number(iscomputer_lab),
+            islaboratory_fee: Number(islaboratory_fee),
+            is_nstp: Number(is_nstp),
+          }
         );
+
         setSnackbar({
           open: true,
           message: "Program tag updated successfully!",
           severity: "success",
         });
       } else {
-        await axios.post(`${API_BASE_URL}/program_tagging`, progTag);
+        await axios.post(`${API_BASE_URL}/program_tagging`, {
+          curriculum_id,
+          year_level_id,
+          semester_id,
+          course_id,
+          lec_fee: Number(lec_fee) || 0,
+          lab_fee: Number(lab_fee) || 0,
+          iscomputer_lab: Number(iscomputer_lab),
+          islaboratory_fee: Number(islaboratory_fee),
+          is_nstp: Number(is_nstp),
+        });
+
         setSnackbar({
           open: true,
           message: "Program tag inserted successfully!",
@@ -297,6 +356,10 @@ const ProgramTagging = () => {
         });
       }
 
+      // 🔥 CRITICAL: refresh table data
+      await fetchTaggedPrograms();
+
+      // ✅ Reset form
       setProgTag({
         curriculum_id: "",
         year_level_id: "",
@@ -304,8 +367,14 @@ const ProgramTagging = () => {
         course_id: "",
         lec_fee: "",
         lab_fee: "",
+        iscomputer_lab: 0,
+        islaboratory_fee: 0,
+        is_nstp: 0,
+        amount: 0,
       });
+
       setEditingId(null);
+
     } catch (err) {
       console.error(err);
       setSnackbar({
@@ -315,6 +384,7 @@ const ProgramTagging = () => {
       });
     }
   };
+
 
   const handleEdit = (program) => {
     setEditingId(program.program_tagging_id);
@@ -326,7 +396,13 @@ const ProgramTagging = () => {
       course_id: program.course_id,
       lec_fee: program.lec_fee ?? "",
       lab_fee: program.lab_fee ?? "",
+      iscomputer_lab: program.iscomputer_lab ?? 0,
+      islaboratory_fee: program.islaboratory_fee ?? 0,
+      is_nstp: program.is_nstp ?? 0,
+      amount: program.amount ?? 0,
+
     });
+
 
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -373,6 +449,30 @@ const ProgramTagging = () => {
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, selectedCurriculum, selectedYearLevel, selectedSemester]);
+
+
+  const handleExclusiveFeeFlag = (e) => {
+    const { name, value } = e.target;
+    const selected = Number(value);
+
+    setProgTag((prev) => {
+      // If user selects "No", just update normally
+      if (selected === 0) {
+        return {
+          ...prev,
+          [name]: 0,
+        };
+      }
+
+      // If user selects "Yes", force others to 0
+      return {
+        ...prev,
+        iscomputer_lab: name === "iscomputer_lab" ? 1 : 0,
+        islaboratory_fee: name === "islaboratory_fee" ? 1 : 0,
+        is_nstp: name === "is_nstp" ? 1 : 0,
+      };
+    });
+  };
 
 
   const formatSchoolYear = (yearDesc) => {
@@ -559,6 +659,95 @@ const ProgramTagging = () => {
               placeholder="Enter laboratory fee"
             />
           </div>
+
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Fee Type:</label>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "14px", cursor: "pointer" }}>
+                <input
+                  type="radio"
+                  name="fee_type"
+                  value="computer"
+                  checked={progTag.iscomputer_lab === 1}
+                  onChange={() =>
+                    setProgTag(prev => ({
+                      ...prev,
+                      iscomputer_lab: 1,
+                      islaboratory_fee: 0,
+                      is_nstp: 0,
+                    }))
+                  }
+                  style={{
+                    transform: "scale(1.5)",   // 👈 BIGGER BULLET
+                    cursor: "pointer",
+                  }}
+                />
+                <span style={{ fontSize: "16px" }}>Computer Lab</span>
+              </label>
+
+              <label style={{ display: "flex", alignItems: "center", gap: "14px", cursor: "pointer" }}>
+                <input
+                  type="radio"
+                  name="fee_type"
+                  value="laboratory"
+                  checked={progTag.islaboratory_fee === 1}
+                  onChange={() =>
+                    setProgTag(prev => ({
+                      ...prev,
+                      iscomputer_lab: 0,
+                      islaboratory_fee: 1,
+                      is_nstp: 0,
+                    }))
+                  }
+                  style={{
+                    transform: "scale(1.5)",
+                    cursor: "pointer",
+                  }}
+                />
+                <span style={{ fontSize: "16px" }}>Laboratory Fee</span>
+              </label>
+
+              <label style={{ display: "flex", alignItems: "center", gap: "14px", cursor: "pointer" }}>
+                <input
+                  type="radio"
+                  name="fee_type"
+                  value="nstp"
+                  checked={progTag.is_nstp === 1}
+                  onChange={() =>
+                    setProgTag(prev => ({
+                      ...prev,
+                      iscomputer_lab: 0,
+                      islaboratory_fee: 0,
+                      is_nstp: 1,
+                    }))
+                  }
+                  style={{
+                    transform: "scale(1.5)",
+                    cursor: "pointer",
+                  }}
+                />
+                <span style={{ fontSize: "16px" }}>NSTP Subject</span>
+              </label>
+            </div>
+
+{/* 
+            <div style={styles.formGroup}>
+              <label style={styles.label}>Computed Amount:</label>
+              <input
+                type="text"
+                value={`₱ ${Number(progTag.amount || 0).toLocaleString()}`}
+                disabled
+                style={{
+                  ...styles.select,
+                  backgroundColor: "#eee",
+                  fontWeight: "bold",
+                }}
+              />
+            </div> */}
+
+          </div>
+
 
 
           <Button
@@ -774,7 +963,7 @@ const ProgramTagging = () => {
           <div style={styles.taggedProgramsContainer}>
             {taggedPrograms.length > 0 ? (
 
-              <table style={{ ...styles.table, mt: "-15px"}}>
+              <table style={{ ...styles.table, mt: "-15px" }}>
 
                 <thead>
 
@@ -868,6 +1057,39 @@ const ProgramTagging = () => {
                         textAlign: "center"
                       }}
                     >
+                      Computer Fee
+                    </th>
+                    <th
+                      style={{
+                        ...styles.th,
+                        backgroundColor: "#f5f5f5",
+                        border: `2px solid ${borderColor}`,
+                        color: "black",
+                        textAlign: "center"
+                      }}
+                    >
+                      Laboratory Fee
+                    </th>
+                    <th
+                      style={{
+                        ...styles.th,
+                        backgroundColor: "#f5f5f5",
+                        border: `2px solid ${borderColor}`,
+                        color: "black",
+                        textAlign: "center"
+                      }}
+                    >
+                      NSTP Fee
+                    </th>
+                    <th
+                      style={{
+                        ...styles.th,
+                        backgroundColor: "#f5f5f5",
+                        border: `2px solid ${borderColor}`,
+                        color: "black",
+                        textAlign: "center"
+                      }}
+                    >
                       Actions
                     </th>
                   </tr>
@@ -880,32 +1102,58 @@ const ProgramTagging = () => {
                         {indexOfFirstItem + index + 1}
                       </td>
                       <td style={{ ...styles.td, border: `2px solid ${borderColor}` }}>
-                        {formatSchoolYear(program.year_description)} – ({program.program_code}) – {program.curriculum_description}
+                        {formatSchoolYear(program.year_description)}  ({program.program_code}) – {program.curriculum_description}
                         {program.major ? ` (${program.major})` : ""}
                       </td>
 
 
 
                       <td style={{ ...styles.td, border: `2px solid ${borderColor}` }}>
-                        {program.course_description}
+                        ({program.course_code}) - {program.course_description}
                       </td>
-                      <td style={{ ...styles.td, border: `2px solid ${borderColor}` }}>
+                      <td style={{ ...styles.td, border: `2px solid ${borderColor}`, textAlign: "center" }}>
                         {program.year_level_description}
                       </td>
-                      <td style={{ ...styles.td, border: `2px solid ${borderColor}` }}>
+                      <td style={{ ...styles.td, border: `2px solid ${borderColor}`, textAlign: "center" }}>
                         {program.semester_description}
                       </td>
-                      <td style={{ ...styles.td, border: `2px solid ${borderColor}` }}>
+                      <td style={{ ...styles.td, border: `2px solid ${borderColor}`, textAlign: "center" }}>
                         {program.lec_fee ?? "—"}
                       </td>
-                      <td style={{ ...styles.td, border: `2px solid ${borderColor}` }}>
+                      <td style={{ ...styles.td, border: `2px solid ${borderColor}`, textAlign: "center" }}>
                         {program.lab_fee ?? "—"}
                       </td>
+
+                      <td style={{ ...styles.td, border: `2px solid ${borderColor}`, textAlign: "center" }}>
+                        {Number(program.iscomputer_lab) === 1 ? "Yes" : "No"}
+                      </td>
+
+                      <td style={{ ...styles.td, border: `2px solid ${borderColor}`, textAlign: "center" }}>
+                        {Number(program.islaboratory_fee) === 1 ? "Yes" : "No"}
+                      </td>
+
+                      <td style={{ ...styles.td, border: `2px solid ${borderColor}`, textAlign: "center" }}>
+                        {Number(program.is_nstp) === 1 ? "Yes" : "No"}
+                      </td>
+
+                      {/* <td
+                        style={{
+                          ...styles.td,
+                          border: `2px solid ${borderColor}`,
+                          textAlign: "right",
+                          fontWeight: "bold",
+                          textAlign: "center"
+                        }}
+                      >
+                        ₱ {Number(program.amount || 0).toLocaleString()}
+                      </td> */}
+
                       <td
                         style={{
                           ...styles.td,
                           whiteSpace: "nowrap",
                           border: `2px solid ${borderColor}`,
+
                         }}
                       >
                         <button
@@ -1068,7 +1316,7 @@ const styles = {
   taggedProgramsContainer: {
 
     maxHeight: "750px",
-   
+
   },
   table: {
     width: "100%",

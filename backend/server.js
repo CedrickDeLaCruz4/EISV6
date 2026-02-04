@@ -17,14 +17,14 @@ const http = require("http").createServer(app);
 const { Server } = require("socket.io");
 const io = new Server(http, {
   cors: {
-    origin: ["http://localhost:5173", "http://192.168.0.180:5173"],
+    origin: ["http://localhost:5173", "http://192.168.50.58:5173"],
     methods: ["GET", "POST"]
   }
 });
 
 app.use(express.json());
 app.use(cors({
-  origin: ["http://localhost:5173", "http://192.168.0.180:5173"],  // ✅ Explicitly allow Vite dev server
+  origin: ["http://localhost:5173", "http://192.168.50.58:5173"],  // ✅ Explicitly allow Vite dev server
   credentials: true                  // ✅ Allow credentials (cookies, auth)
 }));
 
@@ -42,7 +42,10 @@ const applicantFormRoute = require('./routes/applicant_routes/applicantFormRoute
 const examPermit = require('./routes/applicant_routes/examPermitRoute');
 const studentRoute = require('./routes/student_routes/studentRoute');
 const adminRoute = require('./routes/admin_routes/registrarRoute');
-const facultyRoute = require('./routes/faculty_routes/facultyRoute')
+const facultyRoute = require('./routes/faculty_routes/facultyRoute');
+const programTagging = require('./routes/system_routes/programTaggingRoute');
+const coursePanel = require('./routes/system_routes/coursePanelRoute');
+const tosfPanel = require('./routes/system_routes/tosfRoute');
 
 app.use("/auth/", authRoute);
 app.use("/form/", applicantFormRoute);
@@ -50,6 +53,9 @@ app.use("/exampermit/", examPermit);
 app.use("/student/", studentRoute);
 app.use("/admin/", adminRoute);
 app.use("/faculty/", facultyRoute);
+app.use("/", programTagging);
+app.use("/", coursePanel);
+app.use("/", tosfPanel);
 
 const uploadPath = path.join(__dirname, "uploads");
 
@@ -629,8 +635,8 @@ app.post("/register", async (req, res) => {
     }
 
     // QR Codes
-    const qrData = `192.168.0.180:5173/examination_profile/${applicant_number}`;
-    const qrData2 = `192.168.0.180:5173/applicant_profile/${applicant_number}`;
+    const qrData = `192.168.50.58:5173/examination_profile/${applicant_number}`;
+    const qrData2 = `192.168.50.58:5173/applicant_profile/${applicant_number}`;
     const qrFilename = `${applicant_number}_qrcode.png`;
     const qrFilename2 = `${applicant_number}_qrcode2.png`;
 
@@ -4996,7 +5002,7 @@ app.post("/login_applicant", async (req, res) => {
       );
 
       // Generate QR code
-      const qrData = `192.168.0.180:5173/examination_profile/${applicantNumber}`;
+      const qrData = `192.168.50.58:5173/examination_profile/${applicantNumber}`;
       qrFilename = `${applicantNumber}_qrcode.png`;
       const qrPath = path.join(__dirname, "uploads", qrFilename);
 
@@ -6396,7 +6402,7 @@ Your temporary password is: ${tempPassword}
 You may change your password and keep it secure.
 
 👉 Click the link below to log in:
-192.168.0.180:5173/login
+192.168.50.58:5173/login
 `.trim(),
       };
 
@@ -7993,149 +7999,6 @@ app.put("/update_curriculum/:id", async (req, res) => {
 
 // --------------------------------- COURSE PANEL -------------------------------- //
 
-app.post("/adding_course", async (req, res) => {
-  const {
-    course_code,
-    course_description,
-    course_unit,
-    lab_unit,
-    prereq,
-    corequisite,
-    iscomputer_lab,
-    isnon_computer_lab,
-    is_nstp,
-  } = req.body;
-
-  try {
-    const normalized_code = (course_code || "")
-      .replace(/[^A-Za-z0-9]/g, "")
-      .toUpperCase();
-
-    if (!normalized_code) {
-      return res.status(400).json({ message: "Course code is required" });
-    }
-
-    const [rows] = await db3.query(
-      "SELECT course_id FROM course_table WHERE course_code = ?",
-      [normalized_code]
-    );
-
-    if (rows.length > 0) {
-      return res.status(400).json({ message: "The course already exists" });
-    }
-
-    await db3.query(
-      `INSERT INTO course_table
-      (course_code, course_description, course_unit, lab_unit, prereq, corequisite, iscomputer_lab, isnon_computer_lab, is_nstp)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        normalized_code,
-        course_description || null,
-        course_unit || 0,
-        lab_unit || 0,
-        prereq || null,
-        corequisite || null,
-        iscomputer_lab ? 1 : 0,
-        isnon_computer_lab ? 1 : 0,
-        is_nstp ? 1 : 0,
-      ]
-    );
-
-    res.status(200).json({ message: "✅ Course added successfully" });
-  } catch (error) {
-    console.error("❌ Error adding course:", error);
-    res.status(500).json({ message: "Failed to add course" });
-  }
-});
-
-
-app.put("/update_course/:id", async (req, res) => {
-  const { id } = req.params;
-  const {
-    course_code,
-    course_description,
-    course_unit,
-    lec_unit,
-    lab_unit,
-    prereq,
-    corequisite,
-    iscomputer_lab,
-    isnon_computer_lab,
-    is_nstp,
-  } = req.body;
-
-  try {
-    /* ===================== GET CURRENT COURSE ===================== */
-    const [currentRows] = await db3.query(
-      "SELECT * FROM course_table WHERE course_id = ?",
-      [id]
-    );
-
-    if (currentRows.length === 0) {
-      return res.status(404).json({ message: "Course not found" });
-    }
-
-    const current = currentRows[0];
-
-    /* ===================== NORMALIZE COURSE CODE ===================== */
-    const normalizeCode = (code) =>
-      code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-
-    const normalized_current_code = normalizeCode(current.course_code);
-
-    const final_course_code = course_code
-      ? normalizeCode(course_code)
-      : normalized_current_code;
-
-    /* ===================== DUPLICATE CHECK (ONLY IF CHANGED) ===================== */
-    if (course_code && final_course_code !== normalized_current_code) {
-      const [rows] = await db3.query(
-        "SELECT course_id FROM course_table WHERE course_code = ? AND course_id != ?",
-        [final_course_code, id]
-      );
-
-      if (rows.length > 0) {
-        return res.status(400).json({ message: "The course already exists" });
-      }
-    }
-
-    /* ===================== UPDATE ===================== */
-    await db3.query(
-      `UPDATE course_table SET
-        course_code = ?,
-        course_description = ?,
-        course_unit = ?,
-        lec_unit = ?,
-        lab_unit = ?,
-        prereq = ?,
-        corequisite = ?,
-        iscomputer_lab = ?,
-        isnon_computer_lab = ?,
-        is_nstp = ?
-      WHERE course_id = ?`,
-      [
-        final_course_code,
-        course_description ?? current.course_description,
-        course_unit ?? current.course_unit,
-        lec_unit ?? current.lec_unit,
-        lab_unit ?? current.lab_unit,
-        prereq !== undefined ? prereq : current.prereq,
-        corequisite !== undefined ? corequisite : current.corequisite,
-        iscomputer_lab ?? current.iscomputer_lab,
-        isnon_computer_lab ?? current.isnon_computer_lab,
-        is_nstp ?? current.is_nstp,
-        id,
-      ]
-    );
-
-    res.json({ message: "✅ Course updated successfully" });
-  } catch (error) {
-    console.error("❌ Error updating course:", error);
-    res.status(500).json({ message: "Failed to update course" });
-  }
-});
-
-
 // ✅ UPDATE COURSE REQUIREMENTS ONLY
 app.put("/update_course_requirements/:id", async (req, res) => {
   const { id } = req.params;
@@ -8503,44 +8366,6 @@ app.get("/api/extra_fees", async (req, res) => {
 
 
 // DELETE COURSE
-app.delete("/delete_course/:id", async (req, res) => {
-  const { id } = req.params;
-
-  try {
-    const [result] = await db3.query("DELETE FROM course_table WHERE course_id=?", [id]);
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Course not found" });
-    }
-
-    res.json({ message: "✅ Course deleted successfully" });
-
-  } catch (error) {
-    console.error("❌ Error deleting course:", error);
-    res.status(500).json({ message: "Failed to delete course" });
-  }
-});
-
-
-
-app.get("/course_list", async (req, res) => {
-  const query = "SELECT * FROM course_table ORDER BY course_table.course_code ASC";
-
-  try {
-    const [result] = await db3.query(query);
-    res.status(200).json(result);
-  } catch (err) {
-    console.error("Query error:", err);
-    res.status(500).json({
-      error: "Query failed",
-      details: err.message,
-    });
-  }
-});
-
-
-
-
 // READ COURSE LIST (UPDATED!)
 // ✅ FIXED: Works with your curriculum_table structure
 app.get("/prgram_tagging_list", async (req, res) => {
@@ -8728,10 +8553,9 @@ app.post("/program_tagging", async (req, res) => {
         semester_id,
         course_id,
         lec_fee,
-        lab_fee,
-        misc_fee
+        lab_fee
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?)
     `;
 
     const [result] = await db3.query(insertQuery, [
@@ -8740,8 +8564,7 @@ app.post("/program_tagging", async (req, res) => {
       semester_id,
       course_id,
       lec_fee ?? 0,
-      lab_fee ?? 0,
-      misc_fee ?? 0    // ✅ SAVE HERE
+      lab_fee ?? 0,   // ✅ SAVE HERE
     ]);
 
     res.status(200).json({
@@ -8768,11 +8591,10 @@ app.put("/program_tagging/:id", async (req, res) => {
     semester_id,
     course_id,
     lec_fee,
-    lab_fee,
-    misc_fee   // ✅ ADD THIS
+    lab_fee  // ✅ ADD THIS
   } = req.body;
 
-  if (lec_fee == null && lab_fee == null && misc_fee == null) {
+  if (lec_fee == null && lab_fee == null) {
     return res.status(400).json({ error: "No fee data provided." });
   }
 
@@ -8806,8 +8628,7 @@ app.put("/program_tagging/:id", async (req, res) => {
         semester_id = ?,
         course_id = ?,
         lec_fee = ?,
-        lab_fee = ?,
-        misc_fee = ?
+        lab_fee = ?
       WHERE program_tagging_id = ?
     `;
 
@@ -8817,8 +8638,7 @@ app.put("/program_tagging/:id", async (req, res) => {
       semester_id,
       course_id,
       lec_fee ?? 0,
-      lab_fee ?? 0,
-      misc_fee ?? 0,   // ✅ SAVE HERE
+      lab_fee ?? 0,   // ✅ SAVE HERE
       id
     ]);
 
@@ -10301,6 +10121,7 @@ app.get("/api/accepted-students-count", async (req, res) => {
 // Corrected route with parameter (UPDATED!)
 app.get("/courses/:currId", async (req, res) => {
   const { currId } = req.params;
+  console.log("cURRICULUM ID: ", currId);
 
   const sql = `
     SELECT 
@@ -10929,8 +10750,7 @@ app.get("/api/department-sections", async (req, res) => {
       pt.program_description, 
       pt.program_code, 
       pt.major, 
-      st.description, 
-      st.id as section_id
+      st.description
       FROM dprtmnt_table as dt
         INNER JOIN dprtmnt_curriculum_table as dc ON dc.dprtmnt_id  = dt.dprtmnt_id
         INNER JOIN curriculum_table as c ON c.curriculum_id = dc.curriculum_id
@@ -11031,8 +10851,9 @@ app.get("/api/search-student/:sectionId", async (req, res) => {
     c.prereq,
     c.corequisite
   FROM curriculum_table ct
+  INNER JOIN program_tagging_table ptt ON ct.curriculum_id = ptt.curriculum_id
   INNER JOIN program_table pt ON ct.program_id = pt.program_id
-  INNER JOIN course_table c ON c.program_id = pt.program_id
+  INNER JOIN course_table c ON ptt.course_id = c.course_id
   WHERE ct.curriculum_id = ?
   ORDER BY c.course_code
   `,
@@ -11626,92 +11447,6 @@ app.get("/student-data/:studentNumber", async (req, res) => {
     res.status(500).json({ message: "Database error" });
   }
 });
-
-
-
-//TOSF CRUD MANAGEMENT
-
-app.get("/tosf", async (req, res) => {
-  try {
-    const [rows] = await db3.query("SELECT * FROM tosf ORDER BY tosf_id");
-    res.json(rows);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error while fetching data" });
-  }
-});
-
-app.post("/insert_tosf", async (req, res) => {
-  const { athletic_fee, cultural_fee, developmental_fee, guidance_fee, library_fee, medical_and_dental_fee, registration_fee, } = req.body;
-  try {
-    await db3.query("INSERT INTO tosf (athletic_fee, cultural_fee, developmental_fee, guidance_fee, library_fee, medical_and_dental_fee, registration_fee, ) VALUES ( ?, ?, ?, ?, ?, ?, ?)", [athletic_fee, cultural_fee, developmental_fee, guidance_fee, library_fee, medical_and_dental_fee, registration_fee,]);
-    res.json({
-      success: true,
-      message: "Data Successfully Inserted",
-    });
-  } catch (error) {
-    res.status(500).json({ message: "Server error while inserting data" });
-  }
-});
-
-app.put("/update_tosf/:tosf_id", async (req, res) => {
-  const { tosf_id } = req.params;
-  const {
-    athletic_fee,
-    cultural_fee,
-    developmental_fee,
-    guidance_fee,
-    library_fee,
-    medical_and_dental_fee,
-    registration_fee,
-  } = req.body;
-
-  try {
-    const [result] = await db3.query(
-      `UPDATE tosf 
-       SET athletic_fee = ?, cultural_fee = ?, developmental_fee = ?, guidance_fee = ?, 
-           library_fee = ?, medical_and_dental_fee = ?, registration_fee = ?,  
-       WHERE tosf_id = ?`,
-      [
-        athletic_fee,
-        cultural_fee,
-        developmental_fee,
-        guidance_fee,
-        library_fee,
-        medical_and_dental_fee,
-        registration_fee,
-        tosf_id,
-      ]
-    );
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Record not found" });
-    }
-
-    res.json({ success: true, message: "Data Successfully Updated" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error while updating data" });
-  }
-});
-
-app.delete("/delete_tosf/:tosf_id", async (req, res) => {
-  const { tosf_id } = req.params;
-  try {
-    const [result] = await db3.query("DELETE FROM tosf WHERE tosf_id = ?", [tosf_id]);
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: "Record not found" });
-    }
-    res.json({ success: true, message: "Data Successfully Deleted" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error while deleting data" });
-  }
-});
-
-
-// PAYMENT MODULE UNIFAST AND MATRICULATION
-
 
 app.post("/save_to_unifast", async (req, res) => {
   const {

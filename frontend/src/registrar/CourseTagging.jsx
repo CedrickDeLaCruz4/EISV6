@@ -335,11 +335,6 @@ const CourseTagging = () => {
     setSelectedSection(sectionId);
     console.log("Selected section ID:", sectionId);
 
-    const selectedSectionObj = sections.find(
-      (section) => section.section_id === parseInt(sectionId)
-    );
-    console.log("Selected section object:", selectedSectionObj);
-
     try {
       const response = await axios.put(
         `${API_BASE_URL}/api/update-active-curriculum`,
@@ -901,11 +896,12 @@ const CourseTagging = () => {
 
     const newCourses = courses.filter((c) => !isEnrolled(c.course_id));
     if (newCourses.length === 0) return;
+    
+    console.log("Hello: ", newCourses);
 
     const coursesWithPrereq = newCourses.filter((c) => hasCoursePrereq(c));
 
     if (coursesWithPrereq.length === 0) {
-      // No prereq among these → proceed directly
       await addAllToCart(yearLevelId);
       return;
     }
